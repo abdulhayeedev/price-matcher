@@ -1,0 +1,25 @@
+{
+  "mystore": {
+    "sitemaps": ["https://www.mystore.example/sitemap_products.xml"],
+    "url_include": "/product/",
+    "delay": 1.5,
+    "currency": "GBP",
+    "selectors": {
+      "price": ".summary .price ins .amount, .summary .price .amount",
+      "sku": ".sku",
+      "brand": ".product-brand"
+    }
+  },
+  "rival1": {
+    "start_urls": ["https://www.rival1.example/shop/"],
+    "product_link_selector": "li.product a.woocommerce-LoopProduct-link",
+    "next_page_selector": "a.next.page-numbers",
+    "max_pages": 40,
+    "delay": 2,
+    "currency": "GBP",
+    "selectors": {
+      "title": "h1.product_title",
+      "price": "meta[property='product:price:amount']@content"
+    }
+  }
+}
