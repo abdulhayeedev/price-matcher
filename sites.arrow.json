@@ -1,0 +1,14 @@
+{
+  "arrow": {
+    "platform": "woocommerce",
+    "base_url": "https://www.arrowengineering.com",
+    "currency": "GBP",
+    "delay": 0.8
+  },
+  "simplybearings": {
+    "platform": "shopify",
+    "base_url": "https://www.simplybearings.co.uk",
+    "currency": "GBP",
+    "delay": 0.8
+  }
+}
