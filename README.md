@@ -53,3 +53,17 @@ Output `comparison.csv` has one row per source product, and for each target: sta
 
 - Pages that need JavaScript to show prices will come back empty. Check "view source" for `application/ld+json`; if absent, the shop needs a headless browser (Playwright) instead.
 - Be polite: keep the delay, scrape off-peak, and check each site's terms. Sites with bot protection (Cloudflare etc.) may block requests.
+
+## Arrow Engineering vs Simply Bearings (full catalogue)
+
+The tool now reads the stores' own product feeds itself, so no manual crawling is needed.
+
+```
+pip install -r requirements.txt
+python price_matcher.py run --config sites.arrow.json --source arrow --targets simplybearings --out arrow_vs_simplybearings.csv
+```
+
+- `platform: "woocommerce"` reads `/wp-json/wc/store/v1/products` (100 per page); `"shopify"` reads `/products.json` or each collection's feed (250 per page); `"auto"` picks one.
+- Output: `arrow_vs_simplybearings.csv` and `arrow_vs_simplybearings.html`. Open the HTML for a searchable, sortable table of every Arrow product with the competitor's price and the difference.
+- Add more competitors by adding sites to the config and listing them after `--targets`.
+- Run `--limit 50` first to test. A full Simply Bearings read is about 400 requests; Arrow's depends on its catalogue size.
