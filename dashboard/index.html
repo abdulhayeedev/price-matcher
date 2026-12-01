@@ -1,0 +1,79 @@
+<!-- Source of the live dashboard (Claude Data artifact): https://claude.ai/artifact/SdoVGaWLcGmHmzsVLaa8oW
+     Data: results/arrow_vs_simplybearings.csv, loaded as the dataset "matches". Uses the artifact's dash.* API, so it is not a standalone page. -->
+<meta name='dash-one-writer'>
+<meta name='dash-form' content='dashboard'>
+<style>
+.sb{font-family:var(--font-anthropic-sans);color:var(--color-fg);max-width:1100px}
+.sb h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0 0 var(--cds-gap-sm)}
+.sb h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:var(--cds-gap-xl) 0 var(--cds-gap-xs)}
+.sb .lede{font-size:var(--cds-font-size-heading);line-height:1.5;margin:0 0 var(--cds-gap-lg)}
+.sb .sub{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0 0 var(--cds-gap-md);line-height:1.5}
+.sb .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--cds-gap-md)}
+.sb .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.sb .card .lab{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.sb .card .num{font-family:var(--font-anthropic-serif);font-size:28px;font-variant-numeric:tabular-nums;display:block;margin-top:4px}
+.sb .chart{min-height:80px}
+.sb .bars{display:flex;flex-direction:column;gap:6px}
+.sb .bar-row{display:grid;grid-template-columns:minmax(80px,130px) 1fr 150px;gap:var(--cds-gap-sm);align-items:center;font-size:var(--cds-font-size-caption)}
+.sb .bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb .bar-track{position:relative;height:14px;background:var(--color-border-line);border-radius:3px;display:block}
+.sb .bar-mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--color-fg-muted)}
+.sb .bar-fill{position:absolute;top:0;height:100%;border-radius:2px}
+.sb .bar-val{font-variant-numeric:tabular-nums}
+.sb .ends{display:flex;justify-content:space-between;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0 150px 4px 138px}
+.sb .ctl{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);align-items:center;margin-bottom:var(--cds-gap-sm)}
+.sb .ctl select,.sb .ctl input{padding:6px 8px;font-size:var(--cds-font-size-caption);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-panel);color:var(--color-fg)}
+.sb .ctl input{min-width:220px}
+.sb .ctlbox{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm)}
+.sb .count{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.sb .tblwrap{overflow:auto;max-height:640px;border:1px solid var(--color-border-line);border-radius:var(--cds-radius)}
+.sb table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.sb th{position:sticky;top:0;background:var(--color-panel);text-align:left;font-weight:var(--cds-font-weight-medium);padding:6px 10px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
+.sb td{padding:6px 10px;border-bottom:1px solid var(--color-border-line)}
+.sb td.n,.sb th.n{text-align:right;white-space:nowrap}
+.sb td.who{white-space:nowrap;font-weight:var(--cds-font-weight-medium)}
+.sb details{margin-top:var(--cds-gap-xl);color:var(--cds-text-secondary);font-size:var(--cds-font-size-caption);line-height:1.5}
+.sb summary{cursor:pointer}
+</style>
+<div class='sb'>
+<h1 id='title'>Arrow Engineering vs Simply Bearings</h1>
+<p class='lede' id='takeaway'>Simply Bearings sells <b data-draw='kpi' data-source='kpis' data-field='matched' data-row='0'>—</b> of the same branded bearings that Arrow lists. On these, Simply Bearings is cheaper on <b data-draw='kpi' data-source='kpis' data-field='sb_cheaper' data-row='0'>—</b> and Arrow is cheaper on <b data-draw='kpi' data-source='kpis' data-field='arrow_cheaper' data-row='0'>—</b>.</p>
+<p class='sub' id='scope'>Matched on brand and model number (and size where given), so each row is the same bearing. Full catalogues read on 30 Nov 2026: 25,844 Arrow products and 78,455 Simply Bearings products. Prices in £ as listed on each site.</p>
+<div class='kpis' id='kpi-row'>
+<div class='card'><span class='lab'>Same products found on both</span><span class='num' data-draw='kpi' data-source='kpis' data-field='matched' data-row='0'>—</span></div>
+<div class='card'><span class='lab'>Simply Bearings cheaper</span><span class='num' data-draw='kpi' data-source='kpis' data-field='sb_cheaper' data-row='0'>—</span></div>
+<div class='card'><span class='lab'>Arrow cheaper</span><span class='num' data-draw='kpi' data-source='kpis' data-field='arrow_cheaper' data-row='0'>—</span></div>
+<div class='card'><span class='lab'>Typical Simply Bearings price vs Arrow</span><span class='num' data-draw='kpi' data-fmt='pct' data-source='kpis' data-field='median_pct' data-row='0'>—</span></div>
+</div>
+<h2 id='h-brand'>By brand</h2>
+<p class='sub'>The typical (median) price difference for each brand. Bars to the left mean Simply Bearings is cheaper; bars to the right mean Arrow is cheaper.</p>
+<div class='ends'><span>Simply Bearings cheaper</span><span>Arrow cheaper</span></div>
+<div class='chart dash-skeleton' id='chart-brand' role='img' aria-label='Median price difference by brand' data-draw='brand_chart' data-source='brands' data-field='median_pct'>—</div>
+<h2 id='h-all'>Every matched product</h2>
+<p class='sub'>Sorted with the biggest Simply Bearings saving first. Difference is Simply Bearings' price compared with Arrow's. Click a product name to open it on Arrow, or a price to open the Simply Bearings page.</p>
+<div class='ctl'>
+<span class='ctlbox' data-draw='controls' data-source='rows' data-field='brand'></span>
+<span class='count' data-draw='count' data-source='view' data-field='arrow_sku'>—</span>
+</div>
+<div class='tblwrap'><table id='tbl-all' data-source='view' data-row-key='arrow_sku'>
+<thead><tr><th data-field='brand'>Brand</th><th data-field='arrow_sku'>Arrow SKU</th><th data-field='arrow_title'>Product (Arrow)</th><th class='n' data-field='arrow_price'>Arrow £</th><th class='n' data-field='sb_price'>Simply Bearings £</th><th class='n' data-field='diff_gbp'>Difference £</th><th class='n' data-field='diff_pct'>Difference %</th><th data-field='who'>Cheaper</th></tr></thead>
+<tbody data-draw='all_rows'></tbody></table></div>
+<details id='notes'><summary>About this data</summary>
+<p>Both stores were read from their public product feeds, about one request every 0.7 seconds, using the price-matcher tool. A product counts as the same when brand, model number and size match, taking the cheapest Simply Bearings listing. Arrow has 25,844 products and many are not bearings or carry no brand in the name, so most of its range has no match here and is not shown. Neither feed says whether prices include VAT, so check that both sides use the same basis before relying on the gaps. Many brands show the same typical gap (about 13%), which points to a shared pricing formula or a VAT difference rather than real competition on each item. Arrow names that say Allow 2-3 Days have the note removed.</p>
+</details>
+</div>
+<script>
+(function(){
+const gbp=v=>'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const P=()=>Object.assign({brand:'',who:'',q:''},dash.params());
+dash.calc('rows',{inputs:['matches'],title:'Matched products',description:'Matches with numbers read and cheaper side worked out.',fn:(matches)=>matches.map(r=>{const d=+r.diff_pct;return {brand:r.brand,arrow_sku:r.arrow_sku,arrow_title:r.arrow_title,arrow_url:r.arrow_url,sb_url:r.sb_url,arrow_price:+r.arrow_price,sb_price:+r.sb_price,diff_gbp:+r.diff_gbp,diff_pct:d,who:d<0?'sb':d>0?'arrow':'same'}})});
+dash.calc('view',{inputs:['rows'],title:'Filtered products',description:'Matched products filtered by brand, who is cheaper and search text.',fn:(rows)=>{const p=dash.params();const brand=p.brand||'',who=p.who||'',q=(p.q||'').toLowerCase();return rows.filter(r=>(!brand||r.brand===brand)&&(!who||r.who===who)&&(!q||(r.arrow_title+' '+r.arrow_sku).toLowerCase().includes(q))).sort((a,b)=>a.diff_pct-b.diff_pct)}});
+dash.calc('brands',{inputs:['rows'],title:'Price difference by brand',description:'Median difference and counts per brand.',fn:(rows)=>[...d3.group(rows,r=>r.brand)].map(([brand,v])=>({brand,products:v.length,median_pct:+d3.median(v,r=>r.diff_pct).toFixed(1),sb_cheaper:v.filter(r=>r.diff_pct<0).length})).filter(b=>b.products>=20).sort((a,b)=>b.products-a.products)});
+dash.calc('kpis',{inputs:['rows'],title:'Headline figures',description:'Counts and median difference.',fn:(rows)=>[{matched:rows.length,sb_cheaper:rows.filter(r=>r.diff_pct<0).length,arrow_cheaper:rows.filter(r=>r.diff_pct>0).length,median_pct:+d3.median(rows,r=>r.diff_pct).toFixed(1)}]});
+dash.draw('kpi',el=>{const g=dash.data('kpis');if(g.status!=='ok'||!g.data||!g.data[0]){el.textContent='—';return;}const v=g.data[0][el.dataset.field];el.textContent=el.dataset.fmt==='pct'?((v>0?'+':'')+v+'%'):Number(v).toLocaleString('en-GB');});
+dash.draw('brand_chart',el=>{const g=dash.data('brands');if(g.status==='error'){el.classList.remove('dash-skeleton');el.textContent='This chart could not be drawn.';return;}if(g.status!=='ok'||!g.data||!g.data.length){el.classList.add('dash-skeleton');el.replaceChildren();return;}el.classList.remove('dash-skeleton');const rows=g.data;const max=Math.max(25,d3.max(rows,r=>Math.abs(r.median_pct)));const wrap=document.createElement('div');wrap.className='bars';for(const r of rows){const row=document.createElement('div');row.className='bar-row';const lab=document.createElement('span');lab.className='bar-label';lab.textContent=r.brand;const track=document.createElement('span');track.className='bar-track';const mid=document.createElement('i');mid.className='bar-mid';const fill=document.createElement('span');fill.className='bar-fill';const w=50*Math.abs(r.median_pct)/max;fill.style.width=w+'%';fill.style.left=r.median_pct<0?(50-w)+'%':'50%';fill.style.background=r.median_pct<0?dash.colors[0]:dash.colors[1];track.append(mid,fill);const val=document.createElement('span');val.className='bar-val';val.textContent=(r.median_pct>0?'Arrow ':'Simply Bearings ')+'cheaper by '+Math.abs(r.median_pct)+'%  ('+r.products+' products)';row.append(lab,track,val);wrap.append(row);}el.replaceChildren(wrap);});
+dash.draw('controls',el=>{const g=dash.data('rows');if(g.status!=='ok'||!g.data)return;const p=P();if(!el.children.length){const mkSel=(label,opts)=>{const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [v,t] of opts){const o=document.createElement('option');o.value=v;o.textContent=t;s.append(o);}return s;};const brands=[...d3.rollup(g.data,v=>v.length,r=>r.brand)].sort((a,b)=>b[1]-a[1]);const sel=mkSel('Brand',[['','All brands']].concat(brands.map(([b,n])=>[b,b+' ('+n+')'])));const who=mkSel('Who is cheaper',[['','Anyone cheaper'],['sb','Simply Bearings cheaper'],['arrow','Arrow cheaper']]);const q=document.createElement('input');q.type='search';q.placeholder='Search model or name';q.setAttribute('aria-label','Search');sel.onchange=()=>dash.setParams({brand:sel.value});who.onchange=()=>dash.setParams({who:who.value});q.oninput=()=>dash.setParams({q:q.value});el.append(sel,who,q);}const [sel,who,q]=el.children;sel.value=p.brand;who.value=p.who;if(document.activeElement!==q)q.value=p.q;});
+dash.draw('count',el=>{const g=dash.data('view');el.textContent=(g.status==='ok'&&g.data)?g.data.length.toLocaleString('en-GB')+' products shown':'—';});
+dash.draw('all_rows',tb=>{const g=dash.data('view');if(g.status!=='ok'||!g.data){tb.replaceChildren();return;}const mk=(txt,cls,href)=>{const td=document.createElement('td');if(cls)td.className=cls;if(href&&/^https?:\/\//.test(href)){const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener';a.textContent=txt;td.append(a);}else td.textContent=txt;return td;};const frag=document.createDocumentFragment();for(const r of g.data){const tr=document.createElement('tr');tr.dataset.key=r.arrow_sku;tr.append(mk(r.brand),mk(r.arrow_sku),mk(r.arrow_title,'',r.arrow_url),mk(gbp(r.arrow_price),'n'),mk(gbp(r.sb_price),'n',r.sb_url),mk((r.diff_gbp>0?'+':'')+gbp(r.diff_gbp),'n'),mk((r.diff_pct>0?'+':'')+r.diff_pct.toFixed(1)+'%','n'),mk(r.who==='sb'?'Simply Bearings':r.who==='arrow'?'Arrow':'Same','who'));frag.append(tr);}tb.replaceChildren(frag);});
+})();
+</script>
