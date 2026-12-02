@@ -32,7 +32,7 @@ async function get(url) {
 
 async function woo(origin, page) {
   const r = await get(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${page}`);
-  if (!r.ok) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   let data;
   try { data = await r.json(); } catch { return null; }
   if (!Array.isArray(data)) return null;
@@ -55,7 +55,7 @@ async function woo(origin, page) {
 
 async function shopify(origin, page) {
   const r = await get(`${origin}/products.json?limit=250&page=${page}`);
-  if (!r.ok) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   let data;
   try { data = await r.json(); } catch { return null; }
   if (!data || !Array.isArray(data.products)) return null;
@@ -85,19 +85,19 @@ module.exports = async (req, res) => {
     const h = new URL(origin).hostname;
     const alt = origin.replace(h, h.startsWith('www.') ? h.slice(4) : 'www.' + h);
     const read = async (o) => {
+      const errs = [];
       let r = null;
-      if (platform === 'woocommerce' || platform === 'auto') r = await woo(o, page);
-      if (!r && (platform === 'shopify' || platform === 'auto')) r = await shopify(o, page);
-      if (!r) throw new Error('no feed');
+      if (platform === 'woocommerce' || platform === 'auto') { try { r = await woo(o, page); } catch (e) { errs.push('woo ' + e.message); } }
+      if (!r && (platform === 'shopify' || platform === 'auto')) { try { r = await shopify(o, page); } catch (e) { errs.push('shopify ' + e.message); } }
+      if (!r) throw new Error(errs.join('; ') || 'no feed');
       r.origin = o;
       return r;
     };
-    let out = null;
-    try { out = await Promise.any([read(origin), read(alt)]); } catch { out = null; }
+    let out = null, why = '';
+    try { out = await Promise.any([read(origin), read(alt)]); } catch (e) { why = (e.errors || []).map(x => x.message).join(' | '); }
     if (!out) {
-      // Past the last page WooCommerce returns 400; treat as end if platform is known
-      if (platform !== 'auto' && page > 1) return res.status(200).json({ platform, page, products: [], done: true });
-      return res.status(422).json({ error: 'Could not read a product feed. Only WooCommerce and Shopify sites are supported.' });
+      if (page > 1) return res.status(502).json({ error: 'Page ' + page + ' failed: ' + why });
+      return res.status(422).json({ error: 'Could not read a product feed (' + why + '). Only WooCommerce and Shopify sites are supported.' });
     }
     const done = out.products.length < out.pageSize || (out.totalPages && page >= out.totalPages);
     res.status(200).json({ ...out, page, done: !!done });
