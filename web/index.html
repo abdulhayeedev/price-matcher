@@ -33,13 +33,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);t
 <div class="card">
   <div class="row">
     <div><label for="mine">Your website</label><input id="mine" type="text" placeholder="https://www.arrowengineering.com"></div>
-    <div><label for="comp">Competitor websites (one per line)</label><textarea id="comp" placeholder="https://www.simplybearings.co.uk"></textarea></div>
+    <div><label for="comp">Competitor websites (one per line)</label><textarea id="comp" placeholder="https://www.simplybearings.co.uk/collections/deep-groove-ball-bearings"></textarea></div>
   </div>
   <div class="row" style="margin-top:12px">
     <div><label for="lim">Max products per site (leave empty for all)</label><input id="lim" type="text" placeholder="e.g. 500 for a quick test"></div>
     <div></div>
   </div>
-  <div class="bar"><button id="go">Compare</button><button id="stop" class="sec hidden">Stop</button><span class="hint" id="note">Large catalogues (20,000+ products) can take a few minutes.</span></div>
+  <div class="bar"><button id="go">Compare</button><button id="stop" class="sec hidden">Stop</button><span class="hint" id="note">Shopify stores list at most 25,000 products per link, so for big stores paste collection links (a brand or product-type page), one per line.</span></div>
   <div class="prog" id="prog" style="margin-top:12px"></div>
 </div>
 
@@ -64,6 +64,7 @@ const $=id=>document.getElementById(id);
 let abort=false,rows=[],sort={k:'pct',d:1},shownN=300;
 const host=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch{return u}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lab=u=>{const m=/\/collections\/([^/?#]+)/.exec(u);return host(u)+(m?' / '+m[1]:'')};
 const money=n=>n==null?'':n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 
 async function api(url,page,platform,exact){
@@ -79,9 +80,9 @@ async function api(url,page,platform,exact){
 async function crawl(url,limit,line){
   const out=[];
   const j1=await api(url,1,'auto');
-  const platform=j1.platform,cur=j1.origin||url,total=j1.total;
+  const platform=j1.platform,cm=/\/collections\/[^/?#]+/.exec(url),cur=(j1.origin||url)+(cm?cm[0]:''),total=j1.total;
   let got=j1.products.length;
-  const upd=()=>{line.textContent=`${host(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
+  const upd=()=>{line.textContent=`${lab(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
   out.push(...j1.products);upd();
   if(j1.done||(limit&&out.length>=limit)) return limit?out.slice(0,limit):out;
   if(j1.totalPages){
@@ -93,12 +94,13 @@ async function crawl(url,limit,line){
     for(const p of pages) if(res[p]) out.push(...res[p]);
   }else{
     let page=2;
-    while(!abort){
+    while(!abort&&page<=100){
       const j=await api(cur,page,platform,true);
       out.push(...j.products);got=out.length;upd();
       if(j.done||(limit&&out.length>=limit)) break;
       page++;
     }
+    if(page>100&&platform==='shopify') line.textContent+=' - Shopify limit of 25,000 reached; paste a collection link to compare more';
   }
   return limit?out.slice(0,limit):out;
 }
@@ -198,7 +200,8 @@ $('go').onclick=async()=>{
     const jobs=[mine,...comps].map(u=>{const line=mk();return crawl(u,limit,line).catch(e=>{line.className='err';line.textContent=`${host(u)}: ${e.message}`;return null})});
     const all=await Promise.all(jobs);
     if(!all[0]){throw new Error('Could not read your website.')}
-    const sets=comps.map((u,i)=>({host:host(u),items:all[i+1]||[]})).filter(s=>s.items.length);
+    const byHost={};comps.forEach((u,i)=>{const h=host(u);(byHost[h]=byHost[h]||[]).push(...(all[i+1]||[]))});
+    const sets=Object.entries(byHost).map(([h,it])=>({host:h,items:[...new Map(it.map(p=>[p.url,p])).values()]})).filter(s=>s.items.length);
     if(!sets.length)throw new Error('Could not read any competitor website.');
     const d=document.createElement('div');d.textContent='Matching products…';$('prog').appendChild(d);
     await new Promise(r=>setTimeout(r,30));
