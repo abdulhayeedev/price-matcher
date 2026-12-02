@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Price compare</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1c1c1a;--mu:#6b6b66;--bd:#e2e2dc;--ac:#1f5fbf;--gr:#1a7f4b;--rd:#b3261e;--am:#8a5a00}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#1f1f1c;--tx:#ecece8;--mu:#9a9a93;--bd:#33332e;--ac:#6ea1ff;--gr:#4cc38a;--rd:#ff8a80;--am:#e6b450}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}p.sub{margin:0 0 20px;color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--mu);margin:0 0 4px}
+input[type=text],textarea,select{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:76px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.row{grid-template-columns:1fr}}
+button{padding:9px 16px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:#fff;font:inherit;font-weight:500;cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border-color:var(--bd)}button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.hint{font-size:12.5px;color:var(--mu);margin-top:6px}
+.prog div{font-size:13.5px;margin:2px 0}.err{color:var(--rd)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:var(--bg);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:20px;font-weight:600}.kpi span{font-size:12.5px;color:var(--mu)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.filters input[type=text]{max-width:260px}.filters select{width:auto}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);cursor:pointer;user-select:none;font-weight:600}td.t{white-space:normal;min-width:260px;max-width:420px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);text-decoration:none}
+.g{color:var(--gr)}.r{color:var(--rd)}.y{color:var(--am)}
+.hidden{display:none}
+</style></head><body><main>
+<h1>Price compare</h1>
+<p class="sub">Paste your website and your competitors' websites. The tool reads their public product feeds (WooCommerce and Shopify) and matches products by brand, model and size.</p>
+
+<div class="card">
+  <div class="row">
+    <div><label for="mine">Your website</label><input id="mine" type="text" placeholder="https://www.arrowengineering.com"></div>
+    <div><label for="comp">Competitor websites (one per line)</label><textarea id="comp" placeholder="https://www.simplybearings.co.uk"></textarea></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <div><label for="lim">Max products per site (leave empty for all)</label><input id="lim" type="text" placeholder="e.g. 500 for a quick test"></div>
+    <div></div>
+  </div>
+  <div class="bar"><button id="go">Compare</button><button id="stop" class="sec hidden">Stop</button><span class="hint" id="note">Large catalogues (20,000+ products) can take a few minutes.</span></div>
+  <div class="prog" id="prog" style="margin-top:12px"></div>
+</div>
+
+<div id="out" class="hidden">
+  <div class="card"><div class="kpis" id="kpis"></div></div>
+  <div class="card">
+    <div class="filters">
+      <input type="text" id="q" placeholder="Search brand, SKU or product">
+      <select id="who"><option value="">All rows</option><option value="them">Competitor cheaper</option><option value="me">You are cheaper</option></select>
+      <select id="site"></select>
+      <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="clean"> Hide doubtful matches</label>
+      <button class="sec" id="csv" style="margin-left:auto">Download CSV</button>
+    </div>
+    <div class="tw"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div class="bar"><span class="hint" id="shown"></span><button class="sec hidden" id="more">Show more</button></div>
+    <p class="hint">Prices are taken from each site's feed as published (usually excluding VAT). Check that both sites use the same basis. Rows marked "check" matched on model only, have no size to confirm, or have a gap of 50% or more.</p>
+  </div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let abort=false,rows=[],sort={k:'pct',d:1},shownN=300;
+const host=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch{return u}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>n==null?'':n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+async function api(url,page,platform){
+  for(let t=0;t<3;t++){
+    try{
+      const r=await fetch(`/api/feed?url=${encodeURIComponent(url)}&page=${page}&platform=${platform||'auto'}`);
+      const j=await r.json();
+      if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+      return j;
+    }catch(e){ if(t==2) throw e; await new Promise(s=>setTimeout(s,800*(t+1))); }
+  }
+}
+async function crawl(url,limit,line){
+  const out=[];let page=1,platform='auto',total=null;
+  while(!abort){
+    const j=await api(url,page,platform);
+    platform=j.platform;
+    out.push(...j.products);
+    if(j.total) total=j.total;
+    line.textContent=`${host(url)} (${platform}): ${out.length.toLocaleString()}${total?' of '+total.toLocaleString():''} products`;
+    if(j.done||(limit&&out.length>=limit)) break;
+    page++;
+  }
+  return limit?out.slice(0,limit):out;
+}
+
+/* ---------- matching ---------- */
+const DIM=/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm/i;
+const dimsOf=t=>{const m=DIM.exec(t);return m?m.slice(1,4).map(Number).join('x'):''};
+function makeParser(brandSet){
+  const brands=[...brandSet].sort((a,b)=>b.length-a.length);
+  return title=>{
+    const up=title.toUpperCase().replace(/\s+/g,' ').trim();
+    let b=brands.find(x=>up.startsWith(x+' '));
+    if(!b) return null;
+    let rest=up.slice(b.length+1);
+    for(let i=0;i<3;i++){const b2=brands.find(x=>rest.startsWith(x+' '));if(!b2)break;rest=rest.slice(b2.length+1);}
+    const tok=rest.split(' ')[0].replace(/[^A-Z0-9/]/g,'');
+    if(!tok) return null;
+    return {brand:b,des:tok,dims:dimsOf(title)};
+  };
+}
+function compare(mine,compSets){
+  const brandSet=new Set();
+  compSets.forEach(c=>c.items.forEach(p=>{if(p.brand&&p.brand.length>1)brandSet.add(p.brand.toUpperCase())}));
+  const parse=makeParser(brandSet);
+  const res=[];
+  for(const c of compSets){
+    const exact=new Map(),loose=new Map();
+    for(const p of c.items){
+      if(!(p.price>0))continue;
+      const k=parse(p.title);if(!k)continue;
+      p._k=k;
+      const e=k.brand+'|'+k.des+'|'+k.dims, l=k.brand+'|'+k.des;
+      if(k.dims&&(!exact.has(e)||exact.get(e).price>p.price))exact.set(e,p);
+      if(!loose.has(l))loose.set(l,[]);
+      loose.get(l).push(p);
+    }
+    for(const m of mine){
+      if(!(m.price>0))continue;
+      const k=parse(m.title);if(!k)continue;
+      let hit=null,type='',flags=[];
+      if(k.dims) hit=exact.get(k.brand+'|'+k.des+'|'+k.dims);
+      if(hit) type='model + size';
+      else{
+        const cands=loose.get(k.brand+'|'+k.des)||[];
+        const ok=cands.filter(p=>!(k.dims&&p._k.dims&&k.dims!==p._k.dims));
+        if(ok.length){hit=ok.reduce((a,b)=>a.price<=b.price?a:b);type='model only';flags.push(k.dims&&hit._k.dims?'':'size not confirmed');}
+      }
+      if(!hit)continue;
+      const diff=hit.price-m.price,pct=diff/m.price*100;
+      if(type==='model only'&&!flags.length)flags.push('model only');
+      if(Math.abs(pct)>=50)flags.push('gap 50%+');
+      res.push({site:c.host,brand:k.brand,sku:m.sku,title:m.title,url:m.url,mine:m.price,theirs:hit.price,their_title:hit.title,their_url:hit.url,diff,pct,type,flag:flags.filter(Boolean).join(', ')});
+    }
+  }
+  return res;
+}
+
+/* ---------- UI ---------- */
+const COLS=[['brand','Brand'],['sku','Your SKU'],['title','Your product'],['mine','Your price','n'],['theirs','Their price','n'],['diff','Difference','n'],['pct','Difference %','n'],['site','Competitor'],['flag','Check']];
+$('thead').innerHTML='<tr>'+COLS.map(c=>`<th class="${c[2]||''}" data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr>';
+$('thead').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;sort=sort.k===k?{k,d:-sort.d}:{k,d:1};shownN=300;render();};
+['q','who','site','clean'].forEach(id=>$(id).oninput=()=>{shownN=300;render()});
+$('more').onclick=()=>{shownN+=500;render()};
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),w=$('who').value,s=$('site').value,c=$('clean').checked;
+  let r=rows.filter(x=>(!q||(x.brand+' '+x.sku+' '+x.title).toLowerCase().includes(q))&&(!s||x.site===s)&&(!c||!x.flag)&&(!w||(w==='them'?x.diff<0:x.diff>0)));
+  const k=sort.k;
+  r.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='number'?x-y:String(x).localeCompare(String(y)))*sort.d});
+  return r;
+}
+function render(){
+  const r=filtered(),vis=r.slice(0,shownN);
+  $('tbody').innerHTML=vis.map(x=>`<tr><td>${esc(x.brand)}</td><td>${esc(x.sku)}</td><td class="t"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></td><td class="n">${money(x.mine)}</td><td class="n"><a href="${esc(x.their_url)}" target="_blank" rel="noopener" title="${esc(x.their_title)}">${money(x.theirs)}</a></td><td class="n ${x.diff<0?'g':x.diff>0?'r':''}">${money(x.diff)}</td><td class="n ${x.diff<0?'g':x.diff>0?'r':''}">${x.pct.toFixed(1)}%</td><td>${esc(x.site)}</td><td class="y">${esc(x.flag)}</td></tr>`).join('');
+  $('shown').textContent=`Showing ${vis.length.toLocaleString()} of ${r.length.toLocaleString()} rows`;
+  $('more').classList.toggle('hidden',vis.length>=r.length);
+}
+function kpis(){
+  const clean=rows.filter(x=>!x.flag),cheaper=clean.filter(x=>x.diff<0).length,dearer=clean.filter(x=>x.diff>0).length;
+  const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+  const k=[[rows.length.toLocaleString(),'Matched rows'],[rows.length-clean.length,'Rows to check'],[cheaper.toLocaleString(),'Competitor cheaper (clean rows)'],[dearer.toLocaleString(),'You are cheaper (clean rows)'],[med(clean.map(x=>x.pct)).toFixed(1)+'%','Median gap (clean rows)']];
+  $('kpis').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+}
+$('csv').onclick=()=>{
+  const h=['brand','your_sku','your_product','your_price','their_price','difference','difference_pct','competitor','check','match','your_url','their_url'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[h.join(',')].concat(filtered().map(x=>[x.brand,x.sku,x.title,x.mine,x.theirs,x.diff.toFixed(2),x.pct.toFixed(2),x.site,x.flag,x.type,x.url,x.their_url].map(q).join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='price-comparison.csv';a.click();
+};
+$('stop').onclick=()=>{abort=true};
+$('go').onclick=async()=>{
+  const mine=$('mine').value.trim(),comps=$('comp').value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  const limit=parseInt($('lim').value.replace(/\D/g,''),10)||0;
+  if(!mine||!comps.length){$('prog').innerHTML='<div class="err">Enter your website and at least one competitor.</div>';return}
+  abort=false;$('go').disabled=true;$('stop').classList.remove('hidden');$('out').classList.add('hidden');$('prog').innerHTML='';
+  const mk=()=>{const d=document.createElement('div');d.textContent='Starting…';$('prog').appendChild(d);return d};
+  try{
+    const jobs=[mine,...comps].map(u=>{const line=mk();return crawl(u,limit,line).catch(e=>{line.className='err';line.textContent=`${host(u)}: ${e.message}`;return null})});
+    const all=await Promise.all(jobs);
+    if(!all[0]){throw new Error('Could not read your website.')}
+    const sets=comps.map((u,i)=>({host:host(u),items:all[i+1]||[]})).filter(s=>s.items.length);
+    if(!sets.length)throw new Error('Could not read any competitor website.');
+    const d=document.createElement('div');d.textContent='Matching products…';$('prog').appendChild(d);
+    await new Promise(r=>setTimeout(r,30));
+    rows=compare(all[0],sets);
+    d.textContent=abort?`Stopped. Matched ${rows.length.toLocaleString()} rows from the products read so far.`:`Done. Matched ${rows.length.toLocaleString()} of ${all[0].length.toLocaleString()} of your products.`;
+    $('site').innerHTML='<option value="">All competitors</option>'+sets.map(s=>`<option>${esc(s.host)}</option>`).join('');
+    kpis();shownN=300;sort={k:'pct',d:1};render();$('out').classList.remove('hidden');
+  }catch(e){const d=document.createElement('div');d.className='err';d.textContent=e.message;$('prog').appendChild(d)}
+  $('go').disabled=false;$('stop').classList.add('hidden');
+};
+</script></body></html>
