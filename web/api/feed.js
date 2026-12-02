@@ -112,9 +112,20 @@ async function bearingboys(rawUrl, page) {
       url: new URL(href, url).href
     });
   });
+  const subcats = [];
+  if (!products.length) {
+    const seen = new Set(), self = new URL(url).pathname, hn = new URL(url).hostname.replace(/^www\./, '');
+    $('.category_container a, .categorycontent a').each((_, el) => {
+      try {
+        const u = new URL($(el).attr('href') || '', url); u.hash = ''; u.search = '';
+        if (u.hostname.replace(/^www\./, '') !== hn || !/-c$/.test(u.pathname) || u.pathname === self) return;
+        if (!seen.has(u.href)) { seen.add(u.href); subcats.push(u.href); }
+      } catch {}
+    });
+  }
   const hasNext = $('a').toArray().some(a => /^\s*next\s*$/i.test($(a).text()));
   const mt = /(\d[\d,]*)\s+products/i.exec(html);
-  return { platform: 'html', products, pageSize: 50, totalPages: null, total: mt ? Number(mt[1].replace(/,/g, '')) : null, currency: 'GBP', done: !hasNext || !products.length, delayMs: 1200, origin: new URL(url).origin };
+  return { platform: 'html', products, pageSize: 50, totalPages: null, total: mt ? Number(mt[1].replace(/,/g, '')) : null, currency: 'GBP', done: !hasNext || !products.length, subcats, delayMs: 1200, origin: new URL(url).origin };
 }
 
 module.exports = async (req, res) => {
