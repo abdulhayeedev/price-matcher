@@ -264,7 +264,7 @@ $('go').onclick=async()=>{
     const jobs=[mine,...comps].map(u=>{const line=mk();return crawl(u,limit,line).catch(e=>{line.className='err';line.textContent=`${host(u)}: ${e.message}`;return null})});
     const all=await Promise.all(jobs);
     if(!all[0]){throw new Error('Could not read your website.')}
-    const byHost={};comps.forEach((u,i)=>{const h=host(u);(byHost[h]=byHost[h]||[]).push(...(all[i+1]||[]))});
+    const byHost={};comps.forEach((u,i)=>{const h=host(u),bh=(byHost[h]=byHost[h]||[]);for(const p of (all[i+1]||[]))bh.push(p)});
     const sets=Object.entries(byHost).map(([h,it])=>({host:h,items:[...new Map(it.map(p=>[p.url,p])).values()]})).filter(s=>s.items.length);
     if(!sets.length)throw new Error('Could not read any competitor website.');
     const d=document.createElement('div');d.textContent='Matching products…';$('prog').appendChild(d);
