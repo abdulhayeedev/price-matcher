@@ -26,7 +26,7 @@ async function safeOrigin(raw) {
 }
 
 async function get(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
   return r;
 }
 
@@ -81,16 +81,26 @@ module.exports = async (req, res) => {
     const page = Math.max(1, parseInt(q.page || '1', 10));
     const origin = await safeOrigin(String(q.url || ''));
     let platform = String(q.platform || 'auto');
+    // Some hosts only answer on www or only on the bare domain: ask both, use the first that works
+    const h = new URL(origin).hostname;
+    const alt = origin.replace(h, h.startsWith('www.') ? h.slice(4) : 'www.' + h);
+    const read = async (o) => {
+      let r = null;
+      if (platform === 'woocommerce' || platform === 'auto') r = await woo(o, page);
+      if (!r && (platform === 'shopify' || platform === 'auto')) r = await shopify(o, page);
+      if (!r) throw new Error('no feed');
+      r.origin = o;
+      return r;
+    };
     let out = null;
-    if (platform === 'woocommerce' || platform === 'auto') out = await woo(origin, page);
-    if (!out && (platform === 'shopify' || platform === 'auto')) out = await shopify(origin, page);
+    try { out = await Promise.any([read(origin), read(alt)]); } catch { out = null; }
     if (!out) {
       // Past the last page WooCommerce returns 400; treat as end if platform is known
       if (platform !== 'auto' && page > 1) return res.status(200).json({ platform, page, products: [], done: true });
       return res.status(422).json({ error: 'Could not read a product feed. Only WooCommerce and Shopify sites are supported.' });
     }
     const done = out.products.length < out.pageSize || (out.totalPages && page >= out.totalPages);
-    res.status(200).json({ ...out, page, done: !!done, origin });
+    res.status(200).json({ ...out, page, done: !!done });
   } catch (e) {
     res.status(500).json({ error: String(e.message || e) });
   }
