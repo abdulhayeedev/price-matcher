@@ -94,7 +94,7 @@ module.exports = async (req, res) => {
       return r;
     };
     let out = null, why = '';
-    try { out = await Promise.any([read(origin), read(alt)]); } catch (e) { why = (e.errors || []).map(x => x.message).join(' | '); }
+    try { out = await Promise.any(q.exact ? [read(origin)] : [read(origin), read(alt)]); } catch (e) { why = (e.errors || []).map(x => x.message).join(' | '); }
     if (!out) {
       if (page > 1) return res.status(502).json({ error: 'Page ' + page + ' failed: ' + why });
       return res.status(422).json({ error: 'Could not read a product feed (' + why + '). Only WooCommerce and Shopify sites are supported.' });
