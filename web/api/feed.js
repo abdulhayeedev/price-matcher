@@ -53,8 +53,9 @@ async function woo(origin, page) {
   return { platform: 'woocommerce', products, pageSize: 100, totalPages, total, currency: data[0] && data[0].prices && data[0].prices.currency_code || '' };
 }
 
-async function shopify(origin, page) {
-  const r = await get(`${origin}/products.json?limit=250&page=${page}`);
+async function shopify(origin, page, collection) {
+  const path = collection ? `/collections/${encodeURIComponent(collection)}/products.json` : '/products.json';
+  const r = await get(`${origin}${path}?limit=250&page=${page}`);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   let data;
   try { data = await r.json(); } catch { return null; }
@@ -80,6 +81,8 @@ module.exports = async (req, res) => {
     const q = req.query || {};
     const page = Math.max(1, parseInt(q.page || '1', 10));
     const origin = await safeOrigin(String(q.url || ''));
+    const cm = /\/collections\/([^/?#]+)/.exec(String(q.url || ''));
+    const collection = cm ? cm[1] : '';
     let platform = String(q.platform || 'auto');
     // Some hosts only answer on www or only on the bare domain: ask both, use the first that works
     const h = new URL(origin).hostname;
@@ -87,8 +90,8 @@ module.exports = async (req, res) => {
     const read = async (o) => {
       const errs = [];
       let r = null;
-      if (platform === 'woocommerce' || platform === 'auto') { try { r = await woo(o, page); } catch (e) { errs.push('woo ' + e.message); } }
-      if (!r && (platform === 'shopify' || platform === 'auto')) { try { r = await shopify(o, page); } catch (e) { errs.push('shopify ' + e.message); } }
+      if (!collection && (platform === 'woocommerce' || platform === 'auto')) { try { r = await woo(o, page); } catch (e) { errs.push('woo ' + e.message); } }
+      if (!r && (platform === 'shopify' || platform === 'auto')) { try { r = await shopify(o, page, collection); } catch (e) { errs.push('shopify ' + e.message); } }
       if (!r) throw new Error(errs.join('; ') || 'no feed');
       r.origin = o;
       return r;
