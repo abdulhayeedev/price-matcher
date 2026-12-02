@@ -2,6 +2,7 @@
 // Supports WooCommerce (Store API) and Shopify (/products.json). The browser loops over pages.
 const dns = require('dns').promises;
 const net = require('net');
+const cheerio = require('cheerio');
 
 const UA = 'Mozilla/5.0 (compatible; PriceCompareBot/1.0)';
 
@@ -75,6 +76,47 @@ async function shopify(origin, page, collection) {
   return { platform: 'shopify', products, pageSize: 250, totalPages: null, total: null, currency: '' };
 }
 
+
+// ---- Bearing Boys (custom shop, no feed): read one category listing page at a time ----
+const BB = /^(?:www\.)?bearingboys\.co\.uk$/i;
+function bbPageUrl(raw, page) {
+  const u = new URL(raw);
+  const p = u.pathname.replace(/-\d+-s$/, '');
+  if (!/-c$/.test(p)) throw new Error('Paste a Bearing Boys category link (the address ends in -c)');
+  return u.origin + (page > 1 ? p + '-' + page + '-s' : p);
+}
+async function bearingboys(rawUrl, page) {
+  const url = bbPageUrl(rawUrl, page);
+  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+  const html = await r.text();
+  if (r.status === 405 || /Human Verification/i.test(html.slice(0, 3000))) throw new Error('Bearing Boys asked for human verification, so the crawl was stopped. Try again later or use a smaller category.');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const $ = cheerio.load(html);
+  const products = [];
+  $('.productbox').each((_, el) => {
+    const b = $(el);
+    const a = b.find('.product_title a').first();
+    const title = a.text().replace(/\s+/g, ' ').trim();
+    const href = a.attr('href');
+    if (!title || !href) return;
+    let brand = '';
+    b.find('.product_attributes_attribute').each((_, at) => {
+      const t = $(at);
+      if (/^brand$/i.test(t.find('b').first().text().trim())) brand = t.clone().children('b').remove().end().text().replace(/\s+/g, ' ').trim();
+    });
+    const m = /£\s*([\d,]+\.\d\d)/.exec(b.find('.product_pricing_price').first().text());
+    products.push({
+      sku: '', brand, category: '',
+      title: brand && !title.toUpperCase().startsWith(brand.toUpperCase() + ' ') ? brand + ' ' + title : title,
+      price: m ? parseFloat(m[1].replace(/,/g, '')) : 0,
+      url: new URL(href, url).href
+    });
+  });
+  const hasNext = $('a').toArray().some(a => /^\s*next\s*$/i.test($(a).text()));
+  const mt = /(\d[\d,]*)\s+products/i.exec(html);
+  return { platform: 'html', products, pageSize: 50, totalPages: null, total: mt ? Number(mt[1].replace(/,/g, '')) : null, currency: 'GBP', done: !hasNext || !products.length, delayMs: 1200, origin: new URL(url).origin };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -83,6 +125,10 @@ module.exports = async (req, res) => {
     const origin = await safeOrigin(String(q.url || ''));
     const cm = /\/collections\/([^/?#]+)/.exec(String(q.url || ''));
     const collection = cm ? cm[1] : '';
+    if (BB.test(new URL(origin).hostname)) {
+      try { return res.status(200).json({ ...(await bearingboys(String(q.url), page)), page }); }
+      catch (e) { return res.status(page > 1 ? 502 : 422).json({ error: e.message }); }
+    }
     let platform = String(q.platform || 'auto');
     // Some hosts only answer on www or only on the bare domain: ask both, use the first that works
     const h = new URL(origin).hostname;
