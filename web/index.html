@@ -77,9 +77,40 @@ async function api(url,page,platform,exact){
     }catch(e){ if(t==5||/verification/i.test(String(e.message))) throw e; await new Promise(s=>setTimeout(s,(/429/.test(String(e.message))?4000:800)*(t+1))); }
   }
 }
+const SKIP=/(Grease|Kluber|Tools|Heaters|Spanners|Kits|Oil-Seals|Orings|V-Rings|Circlips?|Washers|Lock-Nuts|Shaft-Collars|Linear-Shaft|Solid-Bars|Cored-Bars|Splined)/i;
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function walk(root,limit,line,j1){
+  const out=[],seenP=new Set(),seenC=new Set([new URL(root).pathname]),queue=[...j1.subcats];
+  let cats=0,partial='';
+  const upd=()=>{line.textContent=`${lab(root)} (html): ${out.length.toLocaleString()} products from ${cats} categories, ${queue.length} waiting${partial}`};
+  while(queue.length&&!abort&&!(limit&&out.length>=limit)){
+    const u=queue.shift(),path=new URL(u).pathname;
+    if(seenC.has(path)||SKIP.test(path)) continue;
+    seenC.add(path);
+    try{
+      await pause(1200);
+      let j=await api(u,1,'html',true);cats++;
+      for(let page=1;;page++){
+        for(const p of j.products) if(!seenP.has(p.url)){seenP.add(p.url);out.push(p);}
+        upd();
+        if(j.done||page>=100||abort||(limit&&out.length>=limit)) break;
+        await pause(j.delayMs||1200);
+        j=await api(u,page+1,'html',true);
+      }
+      if(j1&&j.subcats&&j.subcats.length) queue.unshift(...j.subcats);
+    }catch(e){
+      if(/verification/i.test(String(e.message))){partial=' - stopped: Bearing Boys asked for verification, results so far are partial';break;}
+      partial=' - some categories skipped after errors';
+    }
+  }
+  upd();
+  if(!out.length) throw new Error('Could not read any products from '+host(root));
+  return limit?out.slice(0,limit):out;
+}
 async function crawl(url,limit,line){
   const out=[];
   const j1=await api(url,1,'auto');
+  if(j1.platform==='html'&&!j1.products.length&&j1.subcats&&j1.subcats.length) return walk(url,limit,line,j1);
   const platform=j1.platform,cm=/\/(?:collections\/[^/?#]+|product-category\/[^?#]+)/.exec(url),cur=j1.platform==='html'?url:(j1.origin||url)+(cm?cm[0]:''),total=j1.total;
   let got=j1.products.length;
   const upd=()=>{line.textContent=`${lab(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
