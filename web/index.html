@@ -66,10 +66,10 @@ const host=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.r
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const money=n=>n==null?'':n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-async function api(url,page,platform){
+async function api(url,page,platform,exact){
   for(let t=0;t<3;t++){
     try{
-      const r=await fetch(`/api/feed?url=${encodeURIComponent(url)}&page=${page}&platform=${platform||'auto'}`);
+      const r=await fetch(`/api/feed?url=${encodeURIComponent(url)}&page=${page}&platform=${platform||'auto'}${exact?'&exact=1':''}`);
       const j=await r.json();
       if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
       return j;
@@ -77,15 +77,28 @@ async function api(url,page,platform){
   }
 }
 async function crawl(url,limit,line){
-  const out=[];let page=1,platform='auto',total=null;
-  while(!abort){
-    const j=await api(url,page,platform);
-    platform=j.platform;
-    out.push(...j.products);
-    if(j.total) total=j.total;
-    line.textContent=`${host(url)} (${platform}): ${out.length.toLocaleString()}${total?' of '+total.toLocaleString():''} products`;
-    if(j.done||(limit&&out.length>=limit)) break;
-    page++;
+  const out=[];
+  const j1=await api(url,1,'auto');
+  const platform=j1.platform,cur=j1.origin||url,total=j1.total;
+  let got=j1.products.length;
+  const upd=()=>{line.textContent=`${host(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
+  out.push(...j1.products);upd();
+  if(j1.done||(limit&&out.length>=limit)) return limit?out.slice(0,limit):out;
+  if(j1.totalPages){
+    const maxPage=limit?Math.min(j1.totalPages,Math.ceil(limit/j1.pageSize)):j1.totalPages;
+    const pages=[];for(let p=2;p<=maxPage;p++)pages.push(p);
+    const res={};let nx=0;
+    const worker=async()=>{while(!abort&&nx<pages.length){const p=pages[nx++];const j=await api(cur,p,platform,true);res[p]=j.products;got+=j.products.length;upd();}};
+    await Promise.all([1,2,3,4].map(worker));
+    for(const p of pages) if(res[p]) out.push(...res[p]);
+  }else{
+    let page=2;
+    while(!abort){
+      const j=await api(cur,page,platform,true);
+      out.push(...j.products);got=out.length;upd();
+      if(j.done||(limit&&out.length>=limit)) break;
+      page++;
+    }
   }
   return limit?out.slice(0,limit):out;
 }
