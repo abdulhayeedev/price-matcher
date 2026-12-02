@@ -74,13 +74,13 @@ async function api(url,page,platform,exact){
       const j=await r.json();
       if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
       return j;
-    }catch(e){ if(t==5) throw e; await new Promise(s=>setTimeout(s,(/429/.test(String(e.message))?4000:800)*(t+1))); }
+    }catch(e){ if(t==5||/verification/i.test(String(e.message))) throw e; await new Promise(s=>setTimeout(s,(/429/.test(String(e.message))?4000:800)*(t+1))); }
   }
 }
 async function crawl(url,limit,line){
   const out=[];
   const j1=await api(url,1,'auto');
-  const platform=j1.platform,cm=/\/collections\/[^/?#]+/.exec(url),cur=(j1.origin||url)+(cm?cm[0]:''),total=j1.total;
+  const platform=j1.platform,cm=/\/collections\/[^/?#]+/.exec(url),cur=j1.platform==='html'?url:(j1.origin||url)+(cm?cm[0]:''),total=j1.total;
   let got=j1.products.length;
   const upd=()=>{line.textContent=`${lab(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
   out.push(...j1.products);upd();
@@ -95,6 +95,7 @@ async function crawl(url,limit,line){
   }else{
     let page=2;
     while(!abort&&page<=100){
+      if(j1.delayMs) await new Promise(r=>setTimeout(r,j1.delayMs));
       const j=await api(cur,page,platform,true);
       out.push(...j.products);got=out.length;upd();
       if(j.done||(limit&&out.length>=limit)) break;
@@ -106,7 +107,7 @@ async function crawl(url,limit,line){
 }
 
 /* ---------- matching ---------- */
-const DIM=/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm/i;
+const DIM=/(\d+(?:\.\d+)?)\s*(?:mm)?\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:mm)?\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm/i;
 const dimsOf=t=>{const m=DIM.exec(t);return m?m.slice(1,4).map(Number).join('x'):''};
 function makeParser(brandSet){
   const brands=[...brandSet].sort((a,b)=>b.length-a.length);
@@ -116,7 +117,8 @@ function makeParser(brandSet){
     if(!b) return null;
     let rest=up.slice(b.length+1);
     for(let i=0;i<3;i++){const b2=brands.find(x=>rest.startsWith(x+' '));if(!b2)break;rest=rest.slice(b2.length+1);}
-    const tok=rest.split(' ')[0].replace(/[^A-Z0-9/]/g,'');
+    const rt=rest.split(' ');
+    const tok=rt[0].replace(/[^A-Z0-9/]/g,'')+(/^C[2-5]$/.test(rt[1]||'')?rt[1]:'');
     if(!tok) return null;
     return {brand:b,des:tok,dims:dimsOf(title)};
   };
