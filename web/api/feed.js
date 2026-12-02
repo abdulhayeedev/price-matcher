@@ -123,6 +123,11 @@ async function bearingboys(rawUrl, page) {
       } catch {}
     });
   }
+  if (page === 1 && !products.length && !subcats.length) {
+    const ttl = $('title').first().text().replace(/\s+/g, ' ').trim().slice(0, 80);
+    const txt = $('body').text().replace(/\s+/g, ' ').trim().slice(0, 160);
+    throw new Error('Bearing Boys returned an unexpected page, possibly a human verification or rate limit, so the crawl was stopped. Page title: "' + ttl + '". Starts: "' + txt + '"');
+  }
   const hasNext = $('a').toArray().some(a => /^\s*next\s*$/i.test($(a).text()));
   const mt = /(\d[\d,]*)\s+products/i.exec(html);
   return { platform: 'html', products, pageSize: 50, totalPages: null, total: mt ? Number(mt[1].replace(/,/g, '')) : null, currency: 'GBP', done: !hasNext || !products.length, subcats, delayMs: 1200, origin: new URL(url).origin };
