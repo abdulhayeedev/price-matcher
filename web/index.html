@@ -108,6 +108,35 @@ async function walk(root,limit,line,j1){
   if(!out.length) throw new Error('Could not read any products from '+host(root));
   return limit?out.slice(0,limit):out;
 }
+async function shopColl(origin){
+  try{
+    const r=await fetch('/api/feed?url='+encodeURIComponent(origin)+'&list=collections');
+    if(!r.ok) return null;
+    const c=(await r.json()).collections||[];
+    if(!c.length||Math.max(...c.map(x=>x.count))<=25000) return null;
+    return c.filter(x=>x.count>0&&!/^(all|frontpage)$/.test(x.handle)).sort((a,b)=>b.count-a.count);
+  }catch{return null}
+}
+async function shopAll(url,origin,cols,limit,line){
+  const tasks=[];
+  for(const c of cols){const np=Math.ceil(Math.min(c.count,25000)/250);for(let p=1;p<=np;p++)tasks.push([c.handle,p]);}
+  const out=[],seen=new Set(),doneC={};let nx=0,failed=0;
+  const upd=()=>{line.textContent=`${lab(url)} (shopify): ${out.length.toLocaleString()} products from ${Object.keys(doneC).length} of ${cols.length} collections${failed?' ('+failed+' pages failed)':''}`};
+  const worker=async()=>{
+    while(!abort&&nx<tasks.length&&!(limit&&out.length>=limit)){
+      const [h,p]=tasks[nx++];
+      try{
+        const j=await api(origin+'/collections/'+h,p,'shopify',true);
+        for(const x of j.products) if(!seen.has(x.url)){seen.add(x.url);out.push(x);}
+        doneC[h]=1;
+      }catch(e){failed++;}
+      upd();
+    }
+  };
+  await Promise.all([1,2,3,4].map(worker));
+  upd();
+  return limit?out.slice(0,limit):out;
+}
 async function crawl(url,limit,line){
   const out=[];
   const j1=await api(url,1,'auto');
@@ -116,6 +145,7 @@ async function crawl(url,limit,line){
   let got=j1.products.length;
   const upd=()=>{line.textContent=`${lab(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
   out.push(...j1.products);upd();
+  if(platform==='shopify'&&!cm&&!j1.done&&j1.products.length>=250){const cols=await shopColl(cur);if(cols) return shopAll(url,cur,cols,limit,line);}
   if(j1.done||(limit&&out.length>=limit)) return limit?out.slice(0,limit):out;
   if(j1.totalPages){
     const maxPage=limit?Math.min(j1.totalPages,Math.ceil(limit/j1.pageSize)):j1.totalPages;
