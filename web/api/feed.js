@@ -31,8 +31,8 @@ async function get(url) {
   return r;
 }
 
-async function woo(origin, page) {
-  const r = await get(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${page}`);
+async function woo(origin, page, cat) {
+  const r = await get(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${page}${cat ? '&category=' + encodeURIComponent(cat) : ''}`);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   let data;
   try { data = await r.json(); } catch { return null; }
@@ -125,6 +125,8 @@ module.exports = async (req, res) => {
     const origin = await safeOrigin(String(q.url || ''));
     const cm = /\/collections\/([^/?#]+)/.exec(String(q.url || ''));
     const collection = cm ? cm[1] : '';
+    const pc = /\/product-category\/([^?#]+)/.exec(String(q.url || ''));
+    const wcat = pc ? pc[1].split('/').filter(Boolean).pop() : '';
     if (BB.test(new URL(origin).hostname)) {
       try { return res.status(200).json({ ...(await bearingboys(String(q.url), page)), page }); }
       catch (e) { return res.status(page > 1 ? 502 : 422).json({ error: e.message }); }
@@ -136,8 +138,8 @@ module.exports = async (req, res) => {
     const read = async (o) => {
       const errs = [];
       let r = null;
-      if (!collection && (platform === 'woocommerce' || platform === 'auto')) { try { r = await woo(o, page); } catch (e) { errs.push('woo ' + e.message); } }
-      if (!r && (platform === 'shopify' || platform === 'auto')) { try { r = await shopify(o, page, collection); } catch (e) { errs.push('shopify ' + e.message); } }
+      if (!collection && (platform === 'woocommerce' || platform === 'auto')) { try { r = await woo(o, page, wcat); } catch (e) { errs.push('woo ' + e.message); } }
+      if (!r && !wcat && (platform === 'shopify' || platform === 'auto')) { try { r = await shopify(o, page, collection); } catch (e) { errs.push('shopify ' + e.message); } }
       if (!r) throw new Error(errs.join('; ') || 'no feed');
       r.origin = o;
       return r;
