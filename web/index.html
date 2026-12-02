@@ -64,7 +64,7 @@ const $=id=>document.getElementById(id);
 let abort=false,rows=[],sort={k:'pct',d:1},shownN=300;
 const host=u=>{try{return new URL(/^https?:/i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch{return u}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const lab=u=>{const m=/\/collections\/([^/?#]+)/.exec(u);return host(u)+(m?' / '+m[1]:'')};
+const lab=u=>{const m=/\/collections\/([^/?#]+)/.exec(u)||/\/product-category\/(?:[^/?#]+\/)*([^/?#]+)/.exec(u);return host(u)+(m?' / '+m[1]:'')};
 const money=n=>n==null?'':n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 
 async function api(url,page,platform,exact){
@@ -80,7 +80,7 @@ async function api(url,page,platform,exact){
 async function crawl(url,limit,line){
   const out=[];
   const j1=await api(url,1,'auto');
-  const platform=j1.platform,cm=/\/collections\/[^/?#]+/.exec(url),cur=j1.platform==='html'?url:(j1.origin||url)+(cm?cm[0]:''),total=j1.total;
+  const platform=j1.platform,cm=/\/(?:collections\/[^/?#]+|product-category\/[^?#]+)/.exec(url),cur=j1.platform==='html'?url:(j1.origin||url)+(cm?cm[0]:''),total=j1.total;
   let got=j1.products.length;
   const upd=()=>{line.textContent=`${lab(url)} (${platform}): ${got.toLocaleString()}${total?' of '+total.toLocaleString():''} products`};
   out.push(...j1.products);upd();
