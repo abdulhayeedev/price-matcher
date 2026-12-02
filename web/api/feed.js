@@ -147,6 +147,18 @@ module.exports = async (req, res) => {
       try { return res.status(200).json({ ...(await bearingboys(String(q.url), page)), page }); }
       catch (e) { return res.status(page > 1 ? 502 : 422).json({ error: e.message }); }
     }
+    if (q.list === 'collections') {
+      const found = [];
+      for (let p = 1; p <= 10; p++) {
+        const r = await get(`${origin}/collections.json?limit=250&page=${p}`);
+        if (!r.ok) { if (p === 1) throw new Error('HTTP ' + r.status); break; }
+        const j = await r.json();
+        if (!j.collections || !j.collections.length) break;
+        found.push(...j.collections.map(c => ({ handle: c.handle, count: c.products_count || 0 })));
+        if (j.collections.length < 250) break;
+      }
+      return res.status(200).json({ collections: found });
+    }
     let platform = String(q.platform || 'auto');
     // Some hosts only answer on www or only on the bare domain: ask both, use the first that works
     const h = new URL(origin).hostname;
