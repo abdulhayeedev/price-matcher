@@ -43,6 +43,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);t
   <div class="prog" id="prog" style="margin-top:12px"></div>
 </div>
 
+<div class="card">
+  <b>RS Components (paste one page at a time)</b>
+  <p class="hint" style="margin-top:4px">RS does not allow automatic reading, so you open the page yourself. Drag this button to your bookmarks bar once: <a id="bm" href="#" style="display:inline-block;padding:3px 10px;border:1px solid var(--ac);border-radius:6px">RS grab</a>. Then open an RS category page, click the bookmark (it copies that page's 20 products), and paste below. Each paste adds to the table, and Download CSV exports everything pasted so far.</p>
+  <textarea id="rspaste" placeholder="Paste what RS grab copied here"></textarea>
+  <div class="bar"><button id="rsgo">Match this page</button><button class="sec" id="rsclear">Clear pasted pages</button><span class="hint" id="rsnote">Uses the website in "Your website" above (first time it reads all your products, which takes a minute).</span></div>
+</div>
+
 <div id="out" class="hidden">
   <div class="card"><div class="kpis" id="kpis"></div></div>
   <div class="card">
@@ -269,10 +276,60 @@ function kpis(){
   $('kpis').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 $('csv').onclick=()=>{
-  const h=['brand','your_sku','your_product','your_price','their_price','difference','difference_pct','competitor','check','match','your_url','their_url'];
+  const h=['brand','your_sku','your_product','your_price','their_price','difference','difference_pct','competitor','check','match','your_url','their_url','their_product'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const lines=[h.join(',')].concat(filtered().map(x=>[x.brand,x.sku,x.title,x.mine,x.theirs,x.diff.toFixed(2),x.pct.toFixed(2),x.site,x.flag,x.type,x.url,x.their_url].map(q).join(',')));
+  const lines=[h.join(',')].concat(filtered().map(x=>[x.brand,x.sku,x.title,x.mine,x.theirs,x.diff.toFixed(2),x.pct.toFixed(2),x.site,x.flag,x.type,x.url,x.their_url,x.their_title||''].map(q).join(',')));
+  if(!$('site').value||$('site').value==='uk.rs-online.com')for(const u of unm)lines.push(['','','','',u.price,'','','uk.rs-online.com','no Arrow equivalent','','',u.url,u.title].map(q).join(','));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='price-comparison.csv';a.click();
+};
+/* ---------- RS paste mode ---------- */
+let mineCache=null,mineHost='',unm=[];const rsMap=new Map();
+const KB=['ARROW MAX','NSK-RHP','RS PRO','SKF','FAG','NSK','NTN','KOYO','NACHI','NKE','ZEN','INA','SNR','TIMKEN','NMB','IKO','THK'].sort((a,b)=>b.length-a.length);
+const brandOf=t=>{const up=t.toUpperCase().replace(/\s+/g,' ').trim(),b=KB.find(x=>up.startsWith(x+' '));return b?{b,des:up.slice(b.length+1).split(' ')[0]}:null};
+function nrm(d){let t=d.toUpperCase().replace(/[^A-Z0-9/]/g,''),c='';t=t.replace(/\/?(C[2-5])$/,(m,x)=>{c=x;return''});t=t.replace(/(2RSH|2RS1|2RSR|2RSL|2RS2|2RSZ|2RS|RSH|RS1|RSR)$/,'RS').replace(/(2ZR|2Z|ZZ)$/,'ZZ');return t.replace(/\//g,'')+c}
+function funcMatch(rs,arrow){
+  const idx=new Map();
+  for(const p of arrow){if(!(p.price>0))continue;const bo=brandOf(p.title),m=DIM.exec(p.title);if(!bo||!m)continue;const k=nrm(bo.des);if(k.length<3)continue;const key=k+'|'+(+m[1])+'x'+(+m[2]);if(!idx.has(key))idx.set(key,[]);idx.get(key).push({p,b:bo.b})}
+  const res=[],none=[];
+  for(const r of rs){
+    const bo=brandOf(r.title),id=/(\d+(?:\.\d+)?)\s*mm\s*ID/i.exec(r.title),od=/(\d+(?:\.\d+)?)\s*mm\s*OD/i.exec(r.title);
+    const k=bo?nrm(bo.des):'';
+    const c=bo&&id&&od&&k.length>=3?idx.get(k+'|'+(+id[1])+'x'+(+od[1])):null;
+    if(!c||!(r.price>0)){none.push(r);continue}
+    const same=c.filter(x=>x.b===bo.b),pool=same.length?same:c,h=pool.reduce((a,b)=>a.p.price<=b.p.price?a:b);
+    const diff=r.price-h.p.price,pct=diff/h.p.price*100,flags=[];
+    if(!same.length)flags.push('different brand');
+    if(Math.abs(pct)>=50)flags.push('gap 50%+');
+    res.push({site:'uk.rs-online.com',brand:bo.b,sku:h.p.sku||'',title:h.p.title,url:h.p.url,mine:h.p.price,theirs:r.price,their_title:r.title,their_url:r.url,diff,pct,type:same.length?'same brand':'equivalent ('+h.b+')',flag:flags.join(', ')});
+  }
+  return {res,none};
+}
+$('bm').href='javascript:'+encodeURIComponent(String.raw`(()=>{const o=[];document.querySelectorAll('[data-testid=product-tile-item]').forEach(c=>{const a=c.querySelector('[data-testid=product-card-title-link]');if(!a)return;let t=a.textContent.replace(/\s+/g,' ').trim(),b='',s='';c.querySelectorAll('li').forEach(li=>{const sp=li.querySelector('span'),l=sp?sp.textContent.trim():'',v=li.querySelectorAll('span[title]'),val=v.length?(v[v.length-1].getAttribute('title')||'').trim():'';if(/^brand$/i.test(l))b=val;if(/^rs stock no/i.test(l))s=val});const pe=c.querySelector('[data-testid=product-card-price-value]'),pm=/£\s*([\d,]+\.\d\d)/.exec(pe?pe.textContent:''),nm=/Subtotal\s*\(\s*1\s+[a-z ]+?\s+of\s+(\d+)\s+units?\s*\)/i.exec(c.textContent.replace(/\s+/g,' ')),n=nm?Math.max(1,+nm[1]):1;o.push({sku:s,brand:b,title:b&&!t.toUpperCase().startsWith(b.toUpperCase()+' ')?b+' '+t:t,price:pm?Math.round(parseFloat(pm[1].replace(/,/g,''))/n*10000)/10000:0,url:a.href})});const j=JSON.stringify(o);if(!o.length){alert('No RS products found on this page');return}(navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>alert('Copied '+o.length+' products. Paste them into the price tool.')).catch(()=>prompt('Copy this (Ctrl+C), then paste it into the price tool:',j))})()`);
+$('bm').onclick=e=>e.preventDefault();
+$('rsclear').onclick=()=>{rsMap.clear();$('rspaste').value='';$('rsnote').textContent='Cleared.'};
+$('rsgo').onclick=async()=>{
+  const note=$('rsnote'),txt=$('rspaste').value.trim();
+  if(txt){
+    let arr;try{arr=JSON.parse(txt.replace(/\]\s*\[/g,','))}catch{note.className='hint err';note.textContent='That text is not what RS grab copies. Click the RS grab bookmark on an RS page and paste again.';return}
+    if(!Array.isArray(arr)||!arr.every(x=>x&&x.title)){note.className='hint err';note.textContent='That text is not what RS grab copies.';return}
+    arr.forEach(x=>rsMap.set(x.url||x.sku+x.title,x));$('rspaste').value='';
+  }
+  if(!rsMap.size){note.className='hint err';note.textContent='Paste a page first.';return}
+  note.className='hint';$('rsgo').disabled=true;
+  try{
+    const mine=$('mine').value.trim();if(!mine)throw new Error('Enter your website at the top first.');
+    if(!mineCache||mineHost!==host(mine)){
+      abort=false;$('stop').classList.remove('hidden');
+      mineCache=await crawl(mine,0,note);mineHost=host(mine);$('stop').classList.add('hidden');
+    }
+    note.textContent='Matching…';await new Promise(r=>setTimeout(r,30));
+    const {res,none}=funcMatch([...rsMap.values()],mineCache);
+    rows=res;unm=none;
+    $('site').innerHTML='<option value="">All competitors</option><option>uk.rs-online.com</option>';
+    kpis();shownN=300;sort={k:'pct',d:1};render();$('out').classList.remove('hidden');
+    note.textContent=`${rsMap.size} RS products pasted so far: ${res.length} matched to an Arrow product, ${none.length} with no Arrow equivalent. Download CSV includes both.`;
+  }catch(e){note.className='hint err';note.textContent=e.message}
+  $('rsgo').disabled=false;$('stop').classList.add('hidden');
 };
 $('stop').onclick=()=>{abort=true};
 $('go').onclick=async()=>{
@@ -285,6 +342,7 @@ $('go').onclick=async()=>{
     const jobs=[mine,...comps].map(u=>{const line=mk();return crawl(u,limit,line).catch(e=>{line.className='err';line.textContent=`${host(u)}: ${e.message}`;return null})});
     const all=await Promise.all(jobs);
     if(!all[0]){throw new Error('Could not read your website.')}
+    mineCache=all[0];mineHost=host(mine);unm=[];
     const byHost={};comps.forEach((u,i)=>{const h=host(u),bh=(byHost[h]=byHost[h]||[]);for(const p of (all[i+1]||[]))bh.push(p)});
     const sets=Object.entries(byHost).map(([h,it])=>({host:h,items:[...new Map(it.map(p=>[p.url,p])).values()]})).filter(s=>s.items.length);
     if(!sets.length)throw new Error('Could not read any competitor website.');
