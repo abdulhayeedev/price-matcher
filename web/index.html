@@ -137,7 +137,28 @@ async function shopAll(url,origin,cols,limit,line){
   upd();
   return limit?out.slice(0,limit):out;
 }
+let rsLast=0,rsChain=Promise.resolve();
+const rsGate=()=>{rsChain=rsChain.then(async()=>{const w=rsLast+4000-Date.now();if(w>0)await pause(w);rsLast=Date.now()});return rsChain};
+async function rsPages(url,limit,line){
+  const m=/[?&]pn=(\d+)(?:-(\d+))?/.exec(url),a=m?+m[1]:1,b=m&&m[2]?Math.min(+m[2],a+9):a;
+  const base=url.split('?')[0],out=[],seen=new Set();let note='',total=null,last=a;
+  for(let p=a;p<=b&&!abort&&!(limit&&out.length>=limit);p++){
+    await rsGate();
+    try{
+      const r=await fetch(`/api/feed?url=${encodeURIComponent(base)}&page=${p}&platform=html&exact=1`);
+      const j=await r.json();
+      if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+      total=j.total||total;last=p;
+      for(const x of j.products) if(!seen.has(x.url)){seen.add(x.url);out.push(x);}
+      line.textContent=`${lab(url)} (RS): page ${p} read, ${out.length} products${total?' of '+total.toLocaleString()+' in this category':''}`;
+    }catch(e){note=e.message;break}
+  }
+  line.textContent=`${lab(url)} (RS): ${out.length} products from page${last>a?'s '+a+'-'+last:' '+a}${total?' of '+total.toLocaleString()+' in this category':''}${note?' - stopped: '+note:''}`;
+  if(!out.length) throw new Error(note||'Could not read any products');
+  return limit?out.slice(0,limit):out;
+}
 async function crawl(url,limit,line){
+  if(/(^|\.)rs-online\.com$/i.test(host(url))) return rsPages(url,limit,line);
   const out=[];
   const j1=await api(url,1,'auto');
   if(j1.platform==='html'&&!j1.products.length&&j1.subcats&&j1.subcats.length) return walk(url,limit,line,j1);
