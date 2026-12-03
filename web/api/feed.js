@@ -77,6 +77,47 @@ async function shopify(origin, page, collection) {
 }
 
 
+// ---- RS Components (uk.rs-online.com): read ONE category page per request; no workarounds, stops on any block ----
+const RSH = /^uk\.rs-online\.com$/i;
+async function rscomponents(rawUrl, page) {
+  const u = new URL(rawUrl);
+  if (!u.pathname.startsWith('/web/c/')) throw new Error('Paste an RS category page link (it starts with https://uk.rs-online.com/web/c/)');
+  const url = u.origin + u.pathname + (page > 1 ? '?pn=' + page : '');
+  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+  const html = await r.text();
+  if ([401, 403, 429, 503].includes(r.status) || /access denied|captcha|unusual traffic|verify you are/i.test(html.slice(0, 4000))) {
+    throw new Error('RS Components did not serve the page (HTTP ' + r.status + '). This looks like a bot check or rate limit (verification), so the read was stopped.');
+  }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const $ = cheerio.load(html);
+  const products = [];
+  $('[data-testid=product-tile-item]').each((_, el) => {
+    const c = $(el);
+    const a = c.find('[data-testid=product-card-title-link]').first();
+    const title = a.text().replace(/\s+/g, ' ').trim();
+    const href = a.attr('href');
+    if (!title || !href) return;
+    let brand = '', stock = '';
+    c.find('li').each((_, li) => {
+      const l = $(li), label = l.find('span').first().text().trim(), val = (l.find('span[title]').last().attr('title') || '').trim();
+      if (/^brand$/i.test(label)) brand = val;
+      if (/^rs stock no/i.test(label)) stock = val;
+    });
+    const pm = /£\s*([\d,]+\.\d\d)/.exec(c.find('[data-testid=product-card-price-value]').first().text());
+    const nm = /Subtotal\s*\(\s*1\s+[a-z ]+?\s+of\s+(\d+)\s+units?\s*\)/i.exec(c.text().replace(/\s+/g, ' '));
+    const per = nm ? Math.max(1, parseInt(nm[1], 10)) : 1;
+    products.push({
+      sku: stock, brand, category: '',
+      title: brand && !title.toUpperCase().startsWith(brand.toUpperCase() + ' ') ? brand + ' ' + title : title,
+      price: pm ? Math.round(parseFloat(pm[1].replace(/,/g, '')) / per * 10000) / 10000 : 0,
+      url: new URL(href, url).href
+    });
+  });
+  if (!products.length) throw new Error('RS Components returned no products on this page. It may be a category menu (open a sub-category link) or a bot check, so the read was stopped (verification).');
+  const mt = /([\d,]+)\s+Results/i.exec($('body').text());
+  return { platform: 'html', products, pageSize: 20, totalPages: null, total: mt ? Number(mt[1].replace(/,/g, '')) : null, currency: 'GBP', done: true, single: true, origin: u.origin };
+}
+
 // ---- Bearing Boys (custom shop, no feed): read one category listing page at a time ----
 const BB = /^(?:www\.)?bearingboys\.co\.uk$/i;
 function bbPageUrl(raw, page) {
@@ -143,6 +184,10 @@ module.exports = async (req, res) => {
     const collection = cm ? cm[1] : '';
     const pc = /\/product-category\/([^?#]+)/.exec(String(q.url || ''));
     const wcat = pc ? pc[1].split('/').filter(Boolean).pop() : '';
+    if (RSH.test(new URL(origin).hostname)) {
+      try { return res.status(200).json({ ...(await rscomponents(String(q.url), page)), page }); }
+      catch (e) { return res.status(page > 1 ? 502 : 422).json({ error: e.message }); }
+    }
     if (BB.test(new URL(origin).hostname)) {
       try { return res.status(200).json({ ...(await bearingboys(String(q.url), page)), page }); }
       catch (e) { return res.status(page > 1 ? 502 : 422).json({ error: e.message }); }
