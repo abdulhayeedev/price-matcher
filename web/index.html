@@ -64,6 +64,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);t
     <div class="bar"><span class="hint" id="shown"></span><button class="sec hidden" id="more">Show more</button></div>
     <p class="hint">Prices are taken from each site's feed as published (usually excluding VAT). Check that both sites use the same basis. Rows marked "check" matched on model only, have no size to confirm, or have a gap of 50% or more.</p>
   </div>
+  <details class="card" id="unmd" style="display:none"><summary id="unms" style="cursor:pointer"></summary><div class="tw" style="margin-top:10px"><table><thead><tr><th>RS stock no.</th><th>RS product (as copied)</th><th class="n">RS price</th></tr></thead><tbody id="unmb"></tbody></table></div></details>
 </div>
 </main>
 <script>
@@ -311,6 +312,8 @@ $('bm').href='javascript:'+encodeURIComponent(String.raw`(()=>{const seen=new Se
 $('bm').onclick=e=>e.preventDefault();
 function showRs(){
   rows=[...rowMap.values()];unm=[...unmMap.values()];
+  $('unmd').style.display=unm.length?'':'none';$('unms').textContent='RS products with no Arrow match ('+unm.length+') - click to see them';
+  $('unmb').innerHTML=unm.slice(0,300).map(u=>'<tr><td>'+esc(u.sku)+'</td><td class="t"><a href="'+esc(u.url)+'" target="_blank" rel="noopener">'+esc(u.title)+'</a></td><td class="n">'+money(u.price)+'</td></tr>').join('');
   $('site').innerHTML='<option value="">All competitors</option><option>uk.rs-online.com</option>';
   kpis();shownN=300;sort={k:'pct',d:1};render();$('out').classList.remove('hidden');
 }
