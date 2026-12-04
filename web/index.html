@@ -251,7 +251,7 @@ function compare(mine,compSets){
 }
 
 /* ---------- UI ---------- */
-const COLS=[['brand','Brand'],['sku','Your SKU'],['title','Your product'],['mine','Your price','n'],['theirs','Their price','n'],['diff','Difference','n'],['pct','Difference %','n'],['site','Competitor'],['flag','Check']];
+const COLS=[['brand','Brand'],['sku','Your SKU'],['title','Your product'],['mine','Your price','n'],['theirs','Their price','n'],['their_title','Their product'],['diff','Difference','n'],['pct','Difference %','n'],['site','Competitor'],['flag','Check']];
 $('thead').innerHTML='<tr>'+COLS.map(c=>`<th class="${c[2]||''}" data-k="${c[0]}">${c[1]}</th>`).join('')+'</tr>';
 $('thead').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;sort=sort.k===k?{k,d:-sort.d}:{k,d:1};shownN=300;render();};
 ['q','who','site','clean'].forEach(id=>$(id).oninput=()=>{shownN=300;render()});
@@ -265,7 +265,7 @@ function filtered(){
 }
 function render(){
   const r=filtered(),vis=r.slice(0,shownN);
-  $('tbody').innerHTML=vis.map(x=>`<tr><td>${esc(x.brand)}</td><td>${esc(x.sku)}</td><td class="t"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></td><td class="n">${money(x.mine)}</td><td class="n"><a href="${esc(x.their_url)}" target="_blank" rel="noopener" title="${esc(x.their_title)}">${money(x.theirs)}</a></td><td class="n ${x.diff<0?'g':x.diff>0?'r':''}">${money(x.diff)}</td><td class="n ${x.diff<0?'g':x.diff>0?'r':''}">${x.pct.toFixed(1)}%</td><td>${esc(x.site)}</td><td class="y">${esc(x.flag)}</td></tr>`).join('');
+  $('tbody').innerHTML=vis.map(x=>`<tr><td>${esc(x.brand)}</td><td>${esc(x.sku)}</td><td class="t"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></td><td class="n">${money(x.mine)}</td><td class="n"><a href="${esc(x.their_url)}" target="_blank" rel="noopener" title="${esc(x.their_title)}">${money(x.theirs)}</a></td><td class="t"><a href="${esc(x.their_url)}" target="_blank" rel="noopener">${esc(x.their_title)}</a></td><td class="n ${x.diff<0?'g':x.diff>0?'r':''}">${money(x.diff)}</td><td class="n ${x.diff<0?'g':x.diff>0?'r':''}">${x.pct.toFixed(1)}%</td><td>${esc(x.site)}</td><td class="y">${esc(x.flag)}</td></tr>`).join('');
   $('shown').textContent=`Showing ${vis.length.toLocaleString()} of ${r.length.toLocaleString()} rows`;
   $('more').classList.toggle('hidden',vis.length>=r.length);
 }
