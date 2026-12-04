@@ -47,7 +47,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);t
   <b>RS Components (paste one page at a time)</b>
   <p class="hint" style="margin-top:4px">RS does not allow automatic reading, so you open the page yourself. Drag this button to your bookmarks bar once: <a id="bm" href="#" style="display:inline-block;padding:3px 10px;border:1px solid var(--ac);border-radius:6px">RS grab</a>. Then open an RS category page, click the bookmark (it copies that page's 20 products), and paste below. Each paste adds to the table, and Download CSV exports everything pasted so far.</p>
   <textarea id="rspaste" placeholder="Paste what RS grab copied here"></textarea>
-  <div class="bar"><button id="rsgo">Match this page</button><button class="sec" id="rsclear">Clear pasted pages</button><span class="hint" id="rsnote">Uses the website in "Your website" above (first time it reads all your products, which takes a minute).</span></div>
+  <div class="bar"><button id="rsgo">Match this page</button><button class="sec" id="rsclear">Clear pasted pages</button><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="incu"> Include RS products with no Arrow match in CSV</label><span class="hint" id="rsnote">Uses the website in "Your website" above (first time it reads all your products, which takes a minute).</span></div>
 </div>
 
 <div id="out" class="hidden">
@@ -279,11 +279,13 @@ $('csv').onclick=()=>{
   const h=['brand','your_sku','your_product','your_price','their_price','difference','difference_pct','competitor','check','match','your_url','their_url','their_product'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lines=[h.join(',')].concat(filtered().map(x=>[x.brand,x.sku,x.title,x.mine,x.theirs,x.diff.toFixed(2),x.pct.toFixed(2),x.site,x.flag,x.type,x.url,x.their_url,x.their_title||''].map(q).join(',')));
-  if(!$('site').value||$('site').value==='uk.rs-online.com')for(const u of unm)lines.push(['','','','',u.price,'','','uk.rs-online.com','no Arrow equivalent','','',u.url,u.title].map(q).join(','));
+  if($('incu').checked&&(!$('site').value||$('site').value==='uk.rs-online.com'))for(const u of unm)lines.push(['','','','',u.price,'','','uk.rs-online.com','no Arrow equivalent','','',u.url,u.title].map(q).join(','));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='price-comparison.csv';a.click();
 };
 /* ---------- RS paste mode ---------- */
 let mineCache=null,mineHost='',unm=[];const rsMap=new Map();
+const saveRs=()=>{try{localStorage.setItem('rsPasted',JSON.stringify([...rsMap.values()]))}catch{}};
+try{JSON.parse(localStorage.getItem('rsPasted')||'[]').forEach(x=>rsMap.set(x.url||x.sku+x.title,x))}catch{}
 const KB=['ARROW MAX','NSK-RHP','RS PRO','SKF','FAG','NSK','NTN','KOYO','NACHI','NKE','ZEN','INA','SNR','TIMKEN','NMB','IKO','THK'].sort((a,b)=>b.length-a.length);
 const brandOf=t=>{const up=t.toUpperCase().replace(/\s+/g,' ').trim(),b=KB.find(x=>up.startsWith(x+' '));return b?{b,des:up.slice(b.length+1).split(' ')[0]}:null};
 function nrm(d){let t=d.toUpperCase().replace(/[^A-Z0-9/]/g,''),c='';t=t.replace(/\/?(C[2-5])$/,(m,x)=>{c=x;return''});t=t.replace(/(2RSH|2RS1|2RSR|2RSL|2RS2|2RSZ|2RS|RSH|RS1|RSR)$/,'RS').replace(/(2ZR|2Z|ZZ)$/,'ZZ');return t.replace(/\//g,'')+c}
@@ -306,13 +308,14 @@ function funcMatch(rs,arrow){
 }
 $('bm').href='javascript:'+encodeURIComponent(String.raw`(()=>{const seen=new Set(),o=[];function add(c,a){const t=a.textContent.replace(/\s+/g,' ').trim();if(!t||seen.has(a.href))return;seen.add(a.href);let b='',s='';c.querySelectorAll('li').forEach(li=>{const sp=li.querySelector('span'),l=sp?sp.textContent.trim():'',v=li.querySelectorAll('span[title]'),val=v.length?(v[v.length-1].getAttribute('title')||'').trim():'';if(/^brand$/i.test(l))b=val;if(/^rs stock no/i.test(l))s=val});const ct=c.textContent.replace(/\s+/g,' ');if(!s){const m=/RS Stock No\.?\s*:?\s*(\d{3}-\d{3,4})/i.exec(ct);s=m?m[1]:''}const pe=c.querySelector('[data-testid=product-card-price-value]'),pm=/£\s*([\d,]+\.\d\d)/.exec(pe?pe.textContent:ct),nm=/Subtotal\s*\(\s*1\s+[a-z ]+?\s+of\s+(\d+)\s+units?\s*\)/i.exec(ct),n=nm?Math.max(1,+nm[1]):1;o.push({sku:s,brand:b,title:b&&!t.toUpperCase().startsWith(b.toUpperCase()+' ')?b+' '+t:t,price:pm?Math.round(parseFloat(pm[1].replace(/,/g,''))/n*10000)/10000:0,url:a.href})}const tiles=[...document.querySelectorAll('[data-testid=product-tile-item]')];tiles.forEach(c=>{const a=c.querySelector('[data-testid=product-card-title-link]')||c.querySelector('a[href*="/web/p/"]');if(a)add(c,a)});if(!o.length){document.querySelectorAll('a[href*="/web/p/"]').forEach(a=>{if(a.textContent.trim().length<8)return;let c=a;for(let i=0;i<8&&c.parentElement;i++){c=c.parentElement;if(/£\s*[\d,]+\.\d\d/.test(c.textContent)&&c.querySelectorAll('a[href*="/web/p/"]').length<=3)break}add(c,a)})}if(!o.length){alert('No RS products found. Product links on page: '+document.querySelectorAll('a[href*="/web/p/"]').length+'. Tiles: '+tiles.length+'. Page tags: '+[...new Set([...document.querySelectorAll('[data-testid]')].map(e=>e.getAttribute('data-testid')))].slice(0,15).join(', '));return}const j=JSON.stringify(o);(navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>alert('Copied '+o.length+' products. Paste them into the price tool.')).catch(()=>prompt('Copy this (Ctrl+C), then paste it into the price tool:',j))})()`);
 $('bm').onclick=e=>e.preventDefault();
-$('rsclear').onclick=()=>{rsMap.clear();$('rspaste').value='';$('rsnote').textContent='Cleared.'};
+if(rsMap.size)$('rsnote').textContent=rsMap.size+' RS products saved from earlier pastes. Click Match this page to show them again, or paste more pages.';
+$('rsclear').onclick=()=>{rsMap.clear();saveRs();$('rspaste').value='';$('rsnote').textContent='Cleared.'};
 $('rsgo').onclick=async()=>{
   const note=$('rsnote'),txt=$('rspaste').value.trim();
   if(txt){
     let arr;try{arr=JSON.parse(txt.replace(/\]\s*\[/g,','))}catch{note.className='hint err';note.textContent='That text is not what RS grab copies. Click the RS grab bookmark on an RS page and paste again.';return}
     if(!Array.isArray(arr)||!arr.every(x=>x&&x.title)){note.className='hint err';note.textContent='That text is not what RS grab copies.';return}
-    arr.forEach(x=>rsMap.set(x.url||x.sku+x.title,x));$('rspaste').value='';
+    arr.forEach(x=>rsMap.set(x.url||x.sku+x.title,x));saveRs();$('rspaste').value='';
   }
   if(!rsMap.size){note.className='hint err';note.textContent='Paste a page first.';return}
   note.className='hint';$('rsgo').disabled=true;
