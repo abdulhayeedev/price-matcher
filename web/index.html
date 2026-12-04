@@ -47,7 +47,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);t
   <b>RS Components (paste one page at a time)</b>
   <p class="hint" style="margin-top:4px">RS does not allow automatic reading, so you open the page yourself. Drag this button to your bookmarks bar once: <a id="bm" href="#" style="display:inline-block;padding:3px 10px;border:1px solid var(--ac);border-radius:6px">RS grab</a>. Then open an RS category page, click the bookmark (it copies that page's 20 products), and paste below. Each paste adds to the table, and Download CSV exports everything pasted so far.</p>
   <textarea id="rspaste" placeholder="Paste what RS grab copied here"></textarea>
-  <div class="bar"><button id="rsgo">Match this page</button><button class="sec" id="rsclear">Clear pasted pages</button><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="incu"> Include RS products with no Arrow match in CSV</label><span class="hint" id="rsnote">Uses the website in "Your website" above (first time it reads all your products, which takes a minute).</span></div>
+  <div class="bar"><button class="sec" id="rspb">Paste</button><button id="rsgo">Match this page</button><button class="sec" id="rsclear">Clear pasted pages</button><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="incu"> Include RS products with no Arrow match in CSV</label><span class="hint" id="rsnote">Uses the website in "Your website" above (first time it reads all your products, which takes a minute).</span></div>
 </div>
 
 <div id="out" class="hidden">
@@ -316,6 +316,7 @@ function showRs(){
 }
 const rsSummary=()=>{$('rsnote').className='hint';$('rsnote').textContent=rowMap.size+' matched and '+unmMap.size+' unmatched RS products saved in this browser. Paste another page to add more, then Download CSV for everything.'};
 if(rowMap.size||unmMap.size){showRs();rsSummary()}
+$('rspb').onclick=async()=>{const n=$('rsnote');try{const t=await navigator.clipboard.readText();$('rspaste').value=t;n.className='hint';n.textContent=t?'Pasted. Now click Match this page.':'The clipboard is empty. Click RS grab on an RS page first.'}catch{n.className='hint err';n.textContent='Your browser did not allow reading the clipboard. Click the box and press Ctrl+V instead.'}};
 $('rsclear').onclick=()=>{rowMap.clear();unmMap.clear();saveRs();rows=[];unm=[];$('rspaste').value='';$('out').classList.add('hidden');$('rsnote').className='hint';$('rsnote').textContent='Cleared all saved results.'};
 $('rsgo').onclick=async()=>{
   const note=$('rsnote'),txt=$('rspaste').value.trim();let arr=[];
