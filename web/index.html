@@ -284,8 +284,9 @@ $('csv').onclick=()=>{
 };
 /* ---------- RS paste mode ---------- */
 let mineCache=null,mineHost='',unm=[];const rsMap=new Map();
-const saveRs=()=>{try{localStorage.setItem('rsPasted',JSON.stringify([...rsMap.values()]))}catch{}};
-try{JSON.parse(localStorage.getItem('rsPasted')||'[]').forEach(x=>rsMap.set(x.url||x.sku+x.title,x))}catch{}
+const rowMap=new Map(),unmMap=new Map();
+const saveRs=()=>{try{localStorage.setItem('rsResults',JSON.stringify({rows:[...rowMap.values()],unm:[...unmMap.values()]}))}catch{}};
+try{const d=JSON.parse(localStorage.getItem('rsResults')||'{}');(d.rows||[]).forEach(x=>rowMap.set(x.their_url,x));(d.unm||[]).forEach(x=>unmMap.set(x.url,x))}catch{}
 const KB=['ARROW MAX','NSK-RHP','RS PRO','SKF','FAG','NSK','NTN','KOYO','NACHI','NKE','ZEN','INA','SNR','TIMKEN','NMB','IKO','THK'].sort((a,b)=>b.length-a.length);
 const brandOf=t=>{const up=t.toUpperCase().replace(/\s+/g,' ').trim(),b=KB.find(x=>up.startsWith(x+' '));return b?{b,des:up.slice(b.length+1).split(' ')[0]}:null};
 function nrm(d){let t=d.toUpperCase().replace(/[^A-Z0-9/]/g,''),c='';t=t.replace(/\/?(C[2-5])$/,(m,x)=>{c=x;return''});t=t.replace(/(2RSH|2RS1|2RSR|2RSL|2RS2|2RSZ|2RS|RSH|RS1|RSR)$/,'RS').replace(/(2ZR|2Z|ZZ)$/,'ZZ');return t.replace(/\//g,'')+c}
@@ -308,16 +309,21 @@ function funcMatch(rs,arrow){
 }
 $('bm').href='javascript:'+encodeURIComponent(String.raw`(()=>{const seen=new Set(),o=[];function add(c,a){const t=a.textContent.replace(/\s+/g,' ').trim();if(!t||seen.has(a.href))return;seen.add(a.href);let b='',s='';c.querySelectorAll('li').forEach(li=>{const sp=li.querySelector('span'),l=sp?sp.textContent.trim():'',v=li.querySelectorAll('span[title]'),val=v.length?(v[v.length-1].getAttribute('title')||'').trim():'';if(/^brand$/i.test(l))b=val;if(/^rs stock no/i.test(l))s=val});const ct=c.textContent.replace(/\s+/g,' ');if(!s){const m=/RS Stock No\.?\s*:?\s*(\d{3}-\d{3,4})/i.exec(ct);s=m?m[1]:''}const pe=c.querySelector('[data-testid=product-card-price-value]'),pm=/£\s*([\d,]+\.\d\d)/.exec(pe?pe.textContent:ct),nm=/Subtotal\s*\(\s*1\s+[a-z ]+?\s+of\s+(\d+)\s+units?\s*\)/i.exec(ct),n=nm?Math.max(1,+nm[1]):1;o.push({sku:s,brand:b,title:b&&!t.toUpperCase().startsWith(b.toUpperCase()+' ')?b+' '+t:t,price:pm?Math.round(parseFloat(pm[1].replace(/,/g,''))/n*10000)/10000:0,url:a.href})}const tiles=[...document.querySelectorAll('[data-testid=product-tile-item]')];tiles.forEach(c=>{const a=c.querySelector('[data-testid=product-card-title-link]')||c.querySelector('a[href*="/web/p/"]');if(a)add(c,a)});if(!o.length){document.querySelectorAll('a[href*="/web/p/"]').forEach(a=>{if(a.textContent.trim().length<8)return;let c=a;for(let i=0;i<8&&c.parentElement;i++){c=c.parentElement;if(/£\s*[\d,]+\.\d\d/.test(c.textContent)&&c.querySelectorAll('a[href*="/web/p/"]').length<=3)break}add(c,a)})}if(!o.length){alert('No RS products found. Product links on page: '+document.querySelectorAll('a[href*="/web/p/"]').length+'. Tiles: '+tiles.length+'. Page tags: '+[...new Set([...document.querySelectorAll('[data-testid]')].map(e=>e.getAttribute('data-testid')))].slice(0,15).join(', '));return}const j=JSON.stringify(o);(navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>alert('Copied '+o.length+' products. Paste them into the price tool.')).catch(()=>prompt('Copy this (Ctrl+C), then paste it into the price tool:',j))})()`);
 $('bm').onclick=e=>e.preventDefault();
-if(rsMap.size)$('rsnote').textContent=rsMap.size+' RS products saved from earlier pastes. Click Match this page to show them again, or paste more pages.';
-$('rsclear').onclick=()=>{rsMap.clear();saveRs();$('rspaste').value='';$('rsnote').textContent='Cleared.'};
+function showRs(){
+  rows=[...rowMap.values()];unm=[...unmMap.values()];
+  $('site').innerHTML='<option value="">All competitors</option><option>uk.rs-online.com</option>';
+  kpis();shownN=300;sort={k:'pct',d:1};render();$('out').classList.remove('hidden');
+}
+const rsSummary=()=>{$('rsnote').className='hint';$('rsnote').textContent=rowMap.size+' matched and '+unmMap.size+' unmatched RS products saved in this browser. Paste another page to add more, then Download CSV for everything.'};
+if(rowMap.size||unmMap.size){showRs();rsSummary()}
+$('rsclear').onclick=()=>{rowMap.clear();unmMap.clear();saveRs();rows=[];unm=[];$('rspaste').value='';$('out').classList.add('hidden');$('rsnote').className='hint';$('rsnote').textContent='Cleared all saved results.'};
 $('rsgo').onclick=async()=>{
-  const note=$('rsnote'),txt=$('rspaste').value.trim();
+  const note=$('rsnote'),txt=$('rspaste').value.trim();let arr=[];
   if(txt){
-    let arr;try{arr=JSON.parse(txt.replace(/\]\s*\[/g,','))}catch{note.className='hint err';note.textContent='That text is not what RS grab copies. Click the RS grab bookmark on an RS page and paste again.';return}
+    try{arr=JSON.parse(txt.replace(/\]\s*\[/g,','))}catch{note.className='hint err';note.textContent='That text is not what RS grab copies. Click the RS grab bookmark on an RS page and paste again.';return}
     if(!Array.isArray(arr)||!arr.every(x=>x&&x.title)){note.className='hint err';note.textContent='That text is not what RS grab copies.';return}
-    arr.forEach(x=>rsMap.set(x.url||x.sku+x.title,x));saveRs();$('rspaste').value='';
   }
-  if(!rsMap.size){note.className='hint err';note.textContent='Paste a page first.';return}
+  if(!arr.length){if(rowMap.size||unmMap.size){showRs();rsSummary()}else{note.className='hint err';note.textContent='Paste a page first.'}return}
   note.className='hint';$('rsgo').disabled=true;
   try{
     const mine=$('mine').value.trim();if(!mine)throw new Error('Enter your website at the top first.');
@@ -326,11 +332,11 @@ $('rsgo').onclick=async()=>{
       mineCache=await crawl(mine,0,note);mineHost=host(mine);$('stop').classList.add('hidden');
     }
     note.textContent='Matching…';await new Promise(r=>setTimeout(r,30));
-    const {res,none}=funcMatch([...rsMap.values()],mineCache);
-    rows=res;unm=none;
-    $('site').innerHTML='<option value="">All competitors</option><option>uk.rs-online.com</option>';
-    kpis();shownN=300;sort={k:'pct',d:1};render();$('out').classList.remove('hidden');
-    note.textContent=`${rsMap.size} RS products pasted so far: ${res.length} matched to an Arrow product, ${none.length} with no Arrow equivalent. Download CSV includes both.`;
+    const {res,none}=funcMatch(arr,mineCache);
+    res.forEach(r=>{rowMap.set(r.their_url,r);unmMap.delete(r.their_url)});
+    none.forEach(n=>{if(!rowMap.has(n.url))unmMap.set(n.url,n)});
+    saveRs();$('rspaste').value='';showRs();
+    rsSummary();note.textContent='This page: '+res.length+' matched, '+none.length+' with no Arrow equivalent. '+note.textContent;
   }catch(e){note.className='hint err';note.textContent=e.message}
   $('rsgo').disabled=false;$('stop').classList.add('hidden');
 };
