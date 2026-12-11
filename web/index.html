@@ -46,7 +46,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a{color:var(--ac);t
 <div class="card">
   <b>RS Components (paste one page at a time)</b>
   <p class="hint" style="margin-top:4px">RS does not allow automatic reading, so you open the page yourself. Drag this button to your bookmarks bar once: <a id="bm" href="#" style="display:inline-block;padding:3px 10px;border:1px solid var(--ac);border-radius:6px">RS grab</a>. Then open an RS category page, click the bookmark (it copies that page's 20 products), and paste below. Each paste adds to the table, and Download CSV exports everything pasted so far.</p>
-  <textarea id="rspaste" placeholder="Paste what RS grab copied here"></textarea>
+  <p class="hint" style="margin-top:4px">Bearing Boys works the same way. Drag <a id="bb" href="#" style="display:inline-block;padding:3px 10px;border:1px solid var(--ac);border-radius:6px">BB grab</a> to your bookmarks bar once, open a Bearing Boys category page, click it and paste below.</p>
+  <textarea id="rspaste" placeholder="Paste what RS grab or BB grab copied here"></textarea>
   <div class="bar"><button class="sec" id="rspb">Paste</button><button id="rsgo">Match this page</button><button class="sec" id="rsclear">Clear pasted pages</button><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="incu"> Include RS products with no Arrow match in CSV</label><span class="hint" id="rsnote">Uses the website in "Your website" above (first time it reads all your products, which takes a minute).</span></div>
 </div>
 
@@ -280,7 +281,7 @@ $('csv').onclick=()=>{
   const h=['brand','your_sku','your_product','your_price','their_price','difference','difference_pct','competitor','check','match','your_url','their_url','their_product'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lines=[h.join(',')].concat(filtered().map(x=>[x.brand,x.sku,x.title,x.mine,x.theirs,x.diff.toFixed(2),x.pct.toFixed(2),x.site,x.flag,x.type,x.url,x.their_url,x.their_title||''].map(q).join(',')));
-  if($('incu').checked&&(!$('site').value||$('site').value==='uk.rs-online.com'))for(const u of unm)lines.push(['','','','',u.price,'','','uk.rs-online.com','no Arrow equivalent','','',u.url,u.title].map(q).join(','));
+  if($('incu').checked)for(const u of unm){const st=u.site||'uk.rs-online.com';if(!$('site').value||$('site').value===st)lines.push(['','','','',u.price,'','',st,'no Arrow equivalent','','',u.url,u.title].map(q).join(','))}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='price-comparison.csv';a.click();
 };
 /* ---------- RS paste mode ---------- */
@@ -313,11 +314,13 @@ function funcMatch(rs,arrow){
 }
 $('bm').href='javascript:'+encodeURIComponent(String.raw`(()=>{const seen=new Set(),o=[];function add(c,a){const t=a.textContent.replace(/\s+/g,' ').trim();if(!t||seen.has(a.href))return;seen.add(a.href);let b='',s='';c.querySelectorAll('li').forEach(li=>{const sp=li.querySelector('span'),l=sp?sp.textContent.trim():'',v=li.querySelectorAll('span[title]'),val=v.length?(v[v.length-1].getAttribute('title')||'').trim():'';if(/^brand$/i.test(l))b=val;if(/^rs stock no/i.test(l))s=val});const ct=c.textContent.replace(/\s+/g,' ');if(!s){const m=/RS Stock No\.?\s*:?\s*(\d{3}-\d{3,4})/i.exec(ct);s=m?m[1]:''}const pe=c.querySelector('[data-testid=product-card-price-value]'),pm=/£\s*([\d,]+\.\d\d)/.exec(pe?pe.textContent:ct),nm=/Subtotal\s*\(\s*1\s+[a-z ]+?\s+of\s+(\d+)\s+units?\s*\)/i.exec(ct),n=nm?Math.max(1,+nm[1]):1;o.push({sku:s,brand:b,title:b&&!t.toUpperCase().startsWith(b.toUpperCase()+' ')?b+' '+t:t,price:pm?Math.round(parseFloat(pm[1].replace(/,/g,''))/n*10000)/10000:0,url:a.href})}const tiles=[...document.querySelectorAll('[data-testid=product-tile-item]')];tiles.forEach(c=>{const a=c.querySelector('[data-testid=product-card-title-link]')||c.querySelector('a[href*="/web/p/"]');if(a)add(c,a)});if(!o.length){[...document.querySelectorAll('a[href*="/web/p/"]')].forEach(a=>{if(a.textContent.trim().length<8||seen.has(a.href))return;let c=a;while(c.parentElement){const p=c.parentElement,hs=new Set([...p.querySelectorAll('a[href*="/web/p/"]')].map(x=>x.href));if(hs.size>1)break;c=p}add(c,a)})}if(!o.length){alert('No RS products found. Product links on page: '+document.querySelectorAll('a[href*="/web/p/"]').length+'. Tiles: '+tiles.length+'. Page tags: '+[...new Set([...document.querySelectorAll('[data-testid]')].map(e=>e.getAttribute('data-testid')))].slice(0,15).join(', '));return}if(o.length>3&&new Set(o.map(x=>x.price)).size===1){alert('Could not read the prices reliably (every product showed the same price), so nothing was copied. Please send a screenshot of an RS product tile to Claude.');return}const j=JSON.stringify(o);(navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>alert('Copied '+o.length+' products. Paste them into the price tool.')).catch(()=>prompt('Copy this (Ctrl+C), then paste it into the price tool:',j))})()`);
 $('bm').onclick=e=>e.preventDefault();
+$('bb').href='javascript:'+encodeURIComponent(String.raw`(()=>{const o=[];document.querySelectorAll('.productbox').forEach(b=>{const a=b.querySelector('.product_title a');if(!a)return;const t=a.textContent.replace(/\s+/g,' ').trim();if(!t)return;let br='';b.querySelectorAll('.product_attributes_attribute').forEach(at=>{const l=at.querySelector('b');if(l&&/^brand$/i.test(l.textContent.trim())){const c=at.cloneNode(true);c.querySelectorAll('b').forEach(x=>x.remove());br=c.textContent.replace(/\s+/g,' ').trim()}});const pe=b.querySelector('.product_pricing_price'),m=/£\s*([\d,]+\.\d\d)/.exec(pe?pe.textContent:'');o.push({site:'bearingboys.co.uk',sku:'',brand:br,category:'',title:br&&!t.toUpperCase().startsWith(br.toUpperCase()+' ')?br+' '+t:t,price:m?parseFloat(m[1].replace(/,/g,'')):0,url:a.href})});if(!o.length){alert('No Bearing Boys products found on this page. Open a category page that lists products.');return}const j=JSON.stringify(o);(navigator.clipboard?navigator.clipboard.writeText(j):Promise.reject()).then(()=>alert('Copied '+o.length+' products. Paste them into the price tool.')).catch(()=>prompt('Copy this (Ctrl+C), then paste it into the price tool:',j))})()`);
+$('bb').onclick=e=>e.preventDefault();
 function showRs(){
   rows=[...rowMap.values()];unm=[...unmMap.values()];
   $('unmd').style.display=unm.length?'':'none';$('unms').textContent='RS products with no Arrow match ('+unm.length+') - click to see them';
   $('unmb').innerHTML=unm.slice(0,300).map(u=>'<tr><td>'+esc(u.sku)+'</td><td class="t"><a href="'+esc(u.url)+'" target="_blank" rel="noopener">'+esc(u.title)+'</a></td><td class="n">'+money(u.price)+'</td></tr>').join('');
-  $('site').innerHTML='<option value="">All competitors</option><option>uk.rs-online.com</option>';
+  $('site').innerHTML='<option value="">All competitors</option>'+[...new Set(rows.map(x=>x.site))].map(x=>'<option>'+x+'</option>').join('');
   kpis();shownN=300;sort={k:'pct',d:1};render();$('out').classList.remove('hidden');
 }
 const rsSummary=()=>{$('rsnote').className='hint';$('rsnote').textContent=rowMap.size+' matched and '+unmMap.size+' unmatched RS products saved in this browser. Paste another page to add more, then Download CSV for everything.'};
@@ -339,7 +342,12 @@ $('rsgo').onclick=async()=>{
       mineCache=await crawl(mine,0,note);mineHost=host(mine);$('stop').classList.add('hidden');
     }
     note.textContent='Matching…';await new Promise(r=>setTimeout(r,30));
-    const {res,none}=funcMatch(arr,mineCache);
+    let res,none;
+    if(arr[0]&&arr[0].site==='bearingboys.co.uk'){
+      res=compare(mineCache,[{host:'bearingboys.co.uk',items:arr}]);
+      const got=new Set(res.map(r=>r.their_url));
+      none=arr.filter(x=>!got.has(x.url)).map(x=>({...x,site:'bearingboys.co.uk'}));
+    }else{({res,none}=funcMatch(arr,mineCache))}
     res.forEach(r=>{rowMap.set(r.their_url,r);unmMap.delete(r.their_url)});
     none.forEach(n=>{if(!rowMap.has(n.url))unmMap.set(n.url,n)});
     saveRs();$('rspaste').value='';showRs();
