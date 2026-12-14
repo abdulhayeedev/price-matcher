@@ -298,7 +298,7 @@ const specOf=t=>{const m=DIM.exec(t);if(!m)return null;const T=' '+t.toUpperCase
 let ty='DG';if(/ANGULAR CONTACT/.test(T))ty='AC';else if(/SELF[- ]ALIGNING/.test(T))ty='SA';else if(/THRUST/.test(T))ty='TH';else if(/NEEDLE/.test(T))ty='ND';else if(/CYLINDRICAL/.test(T))ty='CY';else if(/TAPER/.test(T))ty='TP';else if(/SPHERICAL/.test(T))ty='SP';
 const row=/DOUBLE ROW|TWO ROW/.test(T)?2:1;
 let seal='O';if(/SHIELD|[-\/ ]\d?ZZ?\b|\dZZ?\b|[-\/ .]2Z/.test(T))seal='Z';if(/SEALED|RUBBER|CONTACT SEAL|[-\/ ]\d?RS\d?H?\b|\dRS\d?\b|DDU|LLU|2NSL|\bVV\b|[-\/ .]2R[SZ]/.test(T))seal='R';if(/\bOPEN\b/.test(T))seal='O';
-const c=/C([2-5])(?![0-9A-Z])/.exec(T);const clr=c?c[1]:'';
+const c=/(?<!E)C([2-5])(?!\d)/.exec(T);const clr=c?c[1]:'';
 const mat=/STAINLESS|\bSS\d|\bS\d{4}/.test(T)?'S':/CERAMIC|HYBRID/.test(T)?'C':/PLASTIC|POLYMER|NYLON|POM\b/.test(T)?'P':'';
 return [ty,row,+m[1],+m[2],+m[3],seal,clr,mat].join('|')};
 function funcSpec(rs,arrow){const idx=new Map(),idx2=new Map(),nc=k=>{const a=k.split('|');a[6]='';return a.join('|')};
@@ -359,11 +359,8 @@ $('rsgo').onclick=async()=>{
     }
     note.textContent='Matching…';await new Promise(r=>setTimeout(r,30));
     let res,none;
-    if(arr[0]&&arr[0].site==='bearingboys.co.uk'){
-      res=compare(mineCache,[{host:'bearingboys.co.uk',items:arr}]);
-      const got=new Set(res.map(r=>r.their_url));
-      none=arr.filter(x=>!got.has(x.url)).map(x=>({...x,site:'bearingboys.co.uk'}));
-    }else{({res,none}=funcMatch(arr,mineCache))}
+    ({res,none}=funcMatch(arr,mineCache));
+    if(arr[0]&&arr[0].site==='bearingboys.co.uk'){res.forEach(r=>{r.site='bearingboys.co.uk'});none=none.map(x=>({...x,site:'bearingboys.co.uk'}))}
     res.forEach(r=>{rowMap.set(r.their_url,r);unmMap.delete(r.their_url)});
     none.forEach(n=>{if(!rowMap.has(n.url))unmMap.set(n.url,n)});
     saveRs();$('rspaste').value='';showRs();
