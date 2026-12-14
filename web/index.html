@@ -293,13 +293,13 @@ const KB=['ARROW MAX','NSK-RHP','RS PRO','SKF','FAG','NSK','NTN','KOYO','NACHI',
 const brandOf=t=>{const up=t.toUpperCase().replace(/\s+/g,' ').trim(),b=KB.find(x=>up.startsWith(x+' '));return b?{b,des:up.slice(b.length+1).split(' ')[0]}:null};
 function nrm(d){let t=d.toUpperCase().replace(/[^A-Z0-9/]/g,''),c='';t=t.replace(/\/?(C[2-5])$/,(m,x)=>{c=x;return''});t=t.replace(/(2RSH|2RS1|2RSR|2RSL|2RS2|2RSZ|2RS|RSH|RS1|RSR)$/,'RS').replace(/(2ZR|2Z|ZZ)$/,'ZZ');return t.replace(/\//g,'')+c}
 const nrmT=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-const extraTok=t=>{const bo=brandOf(t);if(!bo)return'';const w=t.toUpperCase().split(/\s+/).slice(bo.b.split(' ').length)[1]||'';return /^(1|2|ROW|-|\d+)$/.test(w)?'':w};
+const extraTok=t=>{const bo=brandOf(t);if(!bo)return'';const bw=bo.b.split(' '),w=t.toUpperCase().split(/\s+/).slice(bw.length)[1]||'';return w===bw[0].toUpperCase()||/^(1|2|ROW|-|\d+)$/.test(w)?'':w};
 function funcMatch(rs,arrow){
   const idx=new Map();
   for(const p of arrow){if(!(p.price>0))continue;const bo=brandOf(p.title),m=DIM.exec(p.title);if(!bo||!m)continue;const k=nrm(bo.des);if(k.length<3)continue;const key=k+'|'+(+m[1])+'x'+(+m[2]);if(!idx.has(key))idx.set(key,[]);idx.get(key).push({p,b:bo.b})}
   const res=[],none=[];
   for(const r of rs){
-    const bo=brandOf(r.title),id=/(\d+(?:\.\d+)?)\s*mm\s*ID/i.exec(r.title),od=/(\d+(?:\.\d+)?)\s*mm\s*OD/i.exec(r.title);
+    const bo=brandOf(r.title),i0=/(\d+(?:\.\d+)?)\s*mm\s*ID/i.exec(r.title),o0=/(\d+(?:\.\d+)?)\s*mm\s*OD/i.exec(r.title),ab=/(\d+(?:\.\d+)?)\s*mm\s*x\s*(\d+(?:\.\d+)?)\s*mm/i.exec(r.title),id=i0||(ab&&[0,ab[1]]),od=o0||(ab&&[0,ab[2]]);
     const k=bo?nrm(bo.des):'';
     const c0=bo&&id&&od&&k.length>=3?idx.get(k+'|'+(+id[1])+'x'+(+od[1])):null,e=extraTok(r.title);
     const c=c0&&(e?(f=>f.length?f:null)(c0.filter(x=>nrmT(x.p.title.split(' ').slice(0,4).join(' ')).includes(nrmT(e)))):c0);
