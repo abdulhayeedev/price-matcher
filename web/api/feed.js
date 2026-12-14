@@ -31,6 +31,15 @@ async function get(url) {
   return r;
 }
 
+function xtOf(p) {
+  const a = {};
+  for (const x of p.attributes || []) a[x.name] = (x.terms && x.terms[0] && x.terms[0].name) || '';
+  const g = re => { for (const k in a) if (re.test(k)) return a[k]; return ''; };
+  const d = g(/^Bore Diameter/), D = g(/^Outer Diameter/), B = g(/^Width/);
+  if (!(d && D && B)) return '';
+  return d + 'x' + D + 'x' + B + 'mm ' + g(/Seal/) + ' ' + g(/Clearance/) + ' ' + ((p.categories && p.categories[0] && p.categories[0].name) || '');
+}
+
 async function woo(origin, page, cat) {
   const r = await get(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${page}${cat ? '&category=' + encodeURIComponent(cat) : ''}`);
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -48,6 +57,7 @@ async function woo(origin, page, cat) {
       brand: (p.brands && p.brands[0] && p.brands[0].name) || '',
       category: (p.categories && p.categories[0] && p.categories[0].name) || '',
       price: isFinite(raw) ? raw / Math.pow(10, minor) : 0,
+      xt: xtOf(p),
       url: p.permalink || ''
     };
   });
