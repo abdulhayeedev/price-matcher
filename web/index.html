@@ -296,7 +296,7 @@ const nrmT=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
 const extraTok=t=>{const bo=brandOf(t);if(!bo)return'';const bw=bo.b.split(' '),w=t.toUpperCase().split(/\s+/).slice(bw.length)[1]||'';return w===bw[0].toUpperCase()||/^(1|2|ROW|-|\d+)$/.test(w)?'':w};
 const specOf=t=>{const m=DIM.exec(t);if(!m)return null;const T=' '+t.toUpperCase()+' ';
 let ty='DG';if(/ANGULAR CONTACT/.test(T))ty='AC';else if(/SELF[- ]ALIGNING/.test(T))ty='SA';else if(/THRUST/.test(T))ty='TH';else if(/NEEDLE/.test(T))ty='ND';else if(/CYLINDRICAL/.test(T))ty='CY';else if(/TAPER/.test(T))ty='TP';else if(/SPHERICAL/.test(T))ty='SP';
-const row=/DOUBLE ROW|TWO ROW/.test(T)?2:1;
+let row=/DOUBLE ROW|TWO ROW/.test(T)?2:1;if(ty==='AC'&&/(?<!\d)3[23]\d\d(?!\d)/.test(T))row=2;
 let seal='O';if(/SHIELD|[-\/ ]\d?ZZ?\b|\dZZ?\b|[-\/ .]2Z/.test(T))seal='Z';if(/SEALED|RUBBER|CONTACT SEAL|[-\/ ]\d?RS\d?H?\b|\dRS\d?\b|DDU|LLU|2NSL|\bVV\b|[-\/ .]2R[SZ]/.test(T))seal='R';if(/\bOPEN\b/.test(T))seal='O';
 const c=/(?<!E)C([2-5])(?!\d)/.exec(T);const clr=c?c[1]:'';
 const mat=/STAINLESS|\bSS\d|\bS\d{4}/.test(T)?'S':/CERAMIC|HYBRID/.test(T)?'C':/PLASTIC|POLYMER|NYLON|POM\b/.test(T)?'P':'';
