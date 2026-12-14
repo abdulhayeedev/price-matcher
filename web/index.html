@@ -297,16 +297,16 @@ const extraTok=t=>{const bo=brandOf(t);if(!bo)return'';const bw=bo.b.split(' '),
 const specOf=t=>{const m=DIM.exec(t);if(!m)return null;const T=' '+t.toUpperCase()+' ';
 let ty='DG';if(/ANGULAR CONTACT/.test(T))ty='AC';else if(/SELF[- ]ALIGNING/.test(T))ty='SA';else if(/THRUST/.test(T))ty='TH';else if(/NEEDLE/.test(T))ty='ND';else if(/CYLINDRICAL/.test(T))ty='CY';else if(/TAPER/.test(T))ty='TP';else if(/SPHERICAL/.test(T))ty='SP';
 const row=/DOUBLE ROW|TWO ROW/.test(T)?2:1;
-let seal='O';if(/SHIELD|[-\/ ]\d?ZZ?\b|\dZZ?\b/.test(T))seal='Z';if(/SEALED|RUBBER|CONTACT SEAL|[-\/ ]\d?RS\d?H?\b|\dRS\d?\b|DDU|LLU|2NSL|\bVV\b/.test(T))seal='R';if(/\bOPEN\b/.test(T))seal='O';
+let seal='O';if(/SHIELD|[-\/ ]\d?ZZ?\b|\dZZ?\b|[-\/ .]2Z/.test(T))seal='Z';if(/SEALED|RUBBER|CONTACT SEAL|[-\/ ]\d?RS\d?H?\b|\dRS\d?\b|DDU|LLU|2NSL|\bVV\b|[-\/ .]2R[SZ]/.test(T))seal='R';if(/\bOPEN\b/.test(T))seal='O';
 const c=/C([2-5])(?![0-9A-Z])/.exec(T);const clr=c?c[1]:'';
 const mat=/STAINLESS|\bSS\d|\bS\d{4}/.test(T)?'S':/CERAMIC|HYBRID/.test(T)?'C':/PLASTIC|POLYMER|NYLON|POM\b/.test(T)?'P':'';
 return [ty,row,+m[1],+m[2],+m[3],seal,clr,mat].join('|')};
-function funcSpec(rs,arrow){const idx=new Map();
-for(const p of arrow){if(!(p.price>0))continue;const k=specOf(p.title);if(!k)continue;const bo=brandOf(p.title);if(!idx.has(k))idx.set(k,[]);idx.get(k).push({p,b:bo?bo.b:''})}
+function funcSpec(rs,arrow){const idx=new Map(),idx2=new Map(),nc=k=>{const a=k.split('|');a[6]='';return a.join('|')};
+for(const p of arrow){if(!(p.price>0))continue;const k=specOf(p.title+' '+(p.xt||''));if(!k)continue;const bo=brandOf(p.title);if(!idx.has(k))idx.set(k,[]);idx.get(k).push({p,b:bo?bo.b:''});const k2=nc(k);if(!idx2.has(k2))idx2.set(k2,[]);idx2.get(k2).push({p,b:bo?bo.b:''})}
 const res=[],none=[];
-for(const r of rs){const k=specOf(r.title);const c=k&&idx.get(k);if(!c||!(r.price>0)){none.push(r);continue}
+for(const r of rs){const k=specOf(r.title);let c=k&&idx.get(k),rx=false;if(!c&&k){c=idx2.get(nc(k));rx=!!c}if(!c||!(r.price>0)){none.push(r);continue}
 const bo=brandOf(r.title),rb=bo?bo.b:'';const same=rb?c.filter(x=>x.b===rb):[],pool=same.length?same:c,h=pool.reduce((a,b)=>a.p.price<=b.p.price?a:b);
-const diff=r.price-h.p.price,pct=diff/h.p.price*100,flags=[];if(!same.length)flags.push('different brand');if(Math.abs(pct)>=50)flags.push('gap 50%+');
+const diff=r.price-h.p.price,pct=diff/h.p.price*100,flags=[];if(!same.length)flags.push('different brand');if(rx)flags.push('different clearance');if(Math.abs(pct)>=50)flags.push('gap 50%+');
 res.push({site:r.site||'uk.rs-online.com',brand:rb,sku:h.p.sku||'',title:h.p.title,url:h.p.url,mine:h.p.price,theirs:r.price,their_title:r.title,their_url:r.url,diff,pct,type:same.length?'same brand':'equivalent ('+h.b+')',flag:flags.join(', ')})}
 return {res,none}}
 function funcMatch(rs,arrow){const a=funcSpec(rs,arrow),b=funcMatchOld(a.none,arrow);return {res:a.res.concat(b.res),none:b.none}}
