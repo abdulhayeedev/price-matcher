@@ -294,7 +294,23 @@ const brandOf=t=>{const up=t.toUpperCase().replace(/\s+/g,' ').trim(),b=KB.find(
 function nrm(d){let t=d.toUpperCase().replace(/[^A-Z0-9/]/g,''),c='';t=t.replace(/\/?(C[2-5])$/,(m,x)=>{c=x;return''});t=t.replace(/(2RSH|2RS1|2RSR|2RSL|2RS2|2RSZ|2RS|RSH|RS1|RSR)$/,'RS').replace(/(2ZR|2Z|ZZ)$/,'ZZ');return t.replace(/\//g,'')+c}
 const nrmT=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
 const extraTok=t=>{const bo=brandOf(t);if(!bo)return'';const bw=bo.b.split(' '),w=t.toUpperCase().split(/\s+/).slice(bw.length)[1]||'';return w===bw[0].toUpperCase()||/^(1|2|ROW|-|\d+)$/.test(w)?'':w};
-function funcMatch(rs,arrow){
+const specOf=t=>{const m=DIM.exec(t);if(!m)return null;const T=' '+t.toUpperCase()+' ';
+let ty='DG';if(/ANGULAR CONTACT/.test(T))ty='AC';else if(/SELF[- ]ALIGNING/.test(T))ty='SA';else if(/THRUST/.test(T))ty='TH';else if(/NEEDLE/.test(T))ty='ND';else if(/CYLINDRICAL/.test(T))ty='CY';else if(/TAPER/.test(T))ty='TP';else if(/SPHERICAL/.test(T))ty='SP';
+const row=/DOUBLE ROW|TWO ROW/.test(T)?2:1;
+let seal='O';if(/SHIELD|[-\/ ]\d?ZZ?\b|\dZZ?\b/.test(T))seal='Z';if(/SEALED|RUBBER|CONTACT SEAL|[-\/ ]\d?RS\d?H?\b|\dRS\d?\b|DDU|LLU|2NSL|\bVV\b/.test(T))seal='R';if(/\bOPEN\b/.test(T))seal='O';
+const c=/C([2-5])(?![0-9A-Z])/.exec(T);const clr=c?c[1]:'';
+const mat=/STAINLESS|\bSS\d|\bS\d{4}/.test(T)?'S':/CERAMIC|HYBRID/.test(T)?'C':/PLASTIC|POLYMER|NYLON|POM\b/.test(T)?'P':'';
+return [ty,row,+m[1],+m[2],+m[3],seal,clr,mat].join('|')};
+function funcSpec(rs,arrow){const idx=new Map();
+for(const p of arrow){if(!(p.price>0))continue;const k=specOf(p.title);if(!k)continue;const bo=brandOf(p.title);if(!idx.has(k))idx.set(k,[]);idx.get(k).push({p,b:bo?bo.b:''})}
+const res=[],none=[];
+for(const r of rs){const k=specOf(r.title);const c=k&&idx.get(k);if(!c||!(r.price>0)){none.push(r);continue}
+const bo=brandOf(r.title),rb=bo?bo.b:'';const same=rb?c.filter(x=>x.b===rb):[],pool=same.length?same:c,h=pool.reduce((a,b)=>a.p.price<=b.p.price?a:b);
+const diff=r.price-h.p.price,pct=diff/h.p.price*100,flags=[];if(!same.length)flags.push('different brand');if(Math.abs(pct)>=50)flags.push('gap 50%+');
+res.push({site:r.site||'uk.rs-online.com',brand:rb,sku:h.p.sku||'',title:h.p.title,url:h.p.url,mine:h.p.price,theirs:r.price,their_title:r.title,their_url:r.url,diff,pct,type:same.length?'same brand':'equivalent ('+h.b+')',flag:flags.join(', ')})}
+return {res,none}}
+function funcMatch(rs,arrow){const a=funcSpec(rs,arrow),b=funcMatchOld(a.none,arrow);return {res:a.res.concat(b.res),none:b.none}}
+function funcMatchOld(rs,arrow){
   const idx=new Map();
   for(const p of arrow){if(!(p.price>0))continue;const bo=brandOf(p.title),m=DIM.exec(p.title);if(!bo||!m)continue;const k=nrm(bo.des);if(k.length<3)continue;const key=k+'|'+(+m[1])+'x'+(+m[2]);if(!idx.has(key))idx.set(key,[]);idx.get(key).push({p,b:bo.b})}
   const res=[],none=[];
