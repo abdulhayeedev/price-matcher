@@ -325,10 +325,12 @@ function cplA(p){const s=(p.sku||'').toUpperCase().replace(/\s/g,''),n=p.title||
  if(m=/^AC-(\d+)$/.exec(s))return 'CHAIN|'+m[1];
  if(m=/^RTX-?(\d+)([RY])$/.exec(s))return 'ARO|'+(+m[1])+'|'+(m[2]==='R'?'98':'92');
  return ''}
+const CSP={HRC:{u:'Nm torque',bb:{70:31,90:80,110:160,130:315,150:600,180:950},ar:{70:31.5,90:80,110:160,130:315,150:600,180:950,230:2000,280:3150}},TYRE:{u:'mm OD',bb:{40:104,50:133,70:187,80:211,90:235,160:402,180:470,220:562},ar:{40:104,50:133,60:165,70:187,80:211,90:235,100:254,110:279,120:314,140:359,160:402,180:470,200:508}}};
 function funcCoupling(rs,arrow){const idx=new Map();for(const p of arrow){if(!(p.price>0))continue;const k=cplA(p);if(!k)continue;const c=idx.get(k);if(!c||p.price<c.price)idx.set(k,p)}
  const res=[],none=[],note={TYRE:'Fenner F-series vs Arrow T-series',HRC:'HRC vs Arrow RFC',CHAIN:'competitor bore type not stated',ARO:'KTR Rotex vs AROFLEX'};
  for(const r of rs){const k=cplB(r.title),h=k&&idx.get(k);if(!h||!(r.price>0)){none.push(r);continue}
   const diff=r.price-h.price,pct=diff/h.price*100,fam=k.split('|')[0],flags=[];
+  const q=k.split('|'),sz=+q[1],sp=CSP[fam];if(sp&&(fam==='HRC'||/[HFB]/.test(q[2]))){const bv=sp.bb[sz],av=sp.ar[sz];if(bv&&av)flags.push(Math.abs(bv-av)/av<=0.05?'specs verified ('+av+' '+sp.u+')':'SPEC MISMATCH (BB '+bv+' vs Arrow '+av+' '+sp.u+')')}
   if(note[fam])flags.push('check: '+note[fam]);if(Math.abs(pct)>=50)flags.push('gap 50%+');
   res.push(Object.assign({},r,{brand:fam,sku:h.sku||'',title:h.title,url:h.url,mine:h.price,theirs:r.price,their_title:r.title,their_url:r.url,diff,pct,type:'coupling ('+fam+')',flag:flags.join(', ')}))}
  return {res,none}}
