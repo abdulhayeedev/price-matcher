@@ -309,7 +309,30 @@ const bo=brandOf(r.title),rb=bo?bo.b:'';const same=rb?c.filter(x=>x.b===rb):[],p
 const diff=r.price-h.p.price,pct=diff/h.p.price*100,flags=[];if(!same.length)flags.push('different brand');if(rx)flags.push('different clearance');if(Math.abs(pct)>=50)flags.push('gap 50%+');
 res.push({site:r.site||'uk.rs-online.com',brand:rb,sku:h.p.sku||'',title:h.p.title,url:h.p.url,mine:h.p.price,theirs:r.price,their_title:r.title,their_url:r.url,diff,pct,type:same.length?'same brand':'equivalent ('+h.b+')',flag:flags.join(', ')})}
 return {res,none}}
-function funcMatch(rs,arrow){const a=funcSpec(rs,arrow),b=funcMatchOld(a.none,arrow);return {res:a.res.concat(b.res),none:b.none}}
+function cplB(t){let m;
+ if(m=/^F(\d+)([THBF])(?:-?(FRAS))?(?:\((\d+)\))?(?=\s|$)/i.exec(t))return 'TYRE|'+(+m[1])+'|'+m[2].toUpperCase()+'|'+(m[3]?'FRAS':'')+'|'+(/[HF]/i.test(m[2])?(m[4]||''):'');
+ if(m=/^HRC(\d+)-([THBF])(?=\s|$)/i.exec(t))return 'HRC|'+(+m[1])+'|'+m[2].toUpperCase();
+ if(m=/^L(\d{2,4})(-T)?(?=\s|$)/i.exec(t)){const k=/Complete/i.test(t)?'C':(m[2]||/Insert/i.test(t))?'I':/Hub/i.test(t)?'H':'';if(k)return 'LJAW|'+(+m[1])+'|'+k}
+ if(m=/^(\d{4,5})\s+Driveflex\/Challenge Chain Coupling/i.exec(t))return 'CHAIN|'+m[1];
+ if(m=/Rotex Size (\d+)\b.*?\b(\d{2}) Shore.*Insert/i.exec(t))return 'ARO|'+(+m[1])+'|'+m[2];
+ return ''}
+function cplA(p){const s=(p.sku||'').toUpperCase().replace(/\s/g,''),n=p.title||'';let m;
+ if(/\.COMPLETE$/.test(s)){if(m=/^L-?(\d+)\.COMPLETE$/.exec(s))return 'LJAW|'+(+m[1])+'|C';return ''}
+ if(m=/^T(\d+)(B|H|F)?(FRAS)?$/.exec(s)){const k=m[2]||'T';const b=/[HF]/.test(k)?((/\((\d{4})\)/.exec(n)||[])[1]||''):'';return 'TYRE|'+(+m[1])+'|'+k+'|'+(m[3]?'FRAS':'')+'|'+b}
+ if(m=/^RFC0*(\d+)$/.exec(s))return 'HRC|'+(+m[1])+'|T';
+ if(m=/^LJ-?(\d+)$/.exec(s))return 'LJAW|'+(+m[1])+'|I';
+ if(m=/^L-(\d+)$/.exec(s))return 'LJAW|'+(+m[1])+'|H';
+ if(m=/^AC-(\d+)$/.exec(s))return 'CHAIN|'+m[1];
+ if(m=/^RTX-?(\d+)([RY])$/.exec(s))return 'ARO|'+(+m[1])+'|'+(m[2]==='R'?'98':'92');
+ return ''}
+function funcCoupling(rs,arrow){const idx=new Map();for(const p of arrow){if(!(p.price>0))continue;const k=cplA(p);if(!k)continue;const c=idx.get(k);if(!c||p.price<c.price)idx.set(k,p)}
+ const res=[],none=[],note={TYRE:'Fenner F-series vs Arrow T-series',HRC:'HRC vs Arrow RFC',CHAIN:'competitor bore type not stated',ARO:'KTR Rotex vs AROFLEX'};
+ for(const r of rs){const k=cplB(r.title),h=k&&idx.get(k);if(!h||!(r.price>0)){none.push(r);continue}
+  const diff=r.price-h.price,pct=diff/h.price*100,fam=k.split('|')[0],flags=[];
+  if(note[fam])flags.push('check: '+note[fam]);if(Math.abs(pct)>=50)flags.push('gap 50%+');
+  res.push(Object.assign({},r,{brand:fam,sku:h.sku||'',title:h.title,url:h.url,mine:h.price,theirs:r.price,their_title:r.title,their_url:r.url,diff,pct,type:'coupling ('+fam+')',flag:flags.join(', ')}))}
+ return {res,none}}
+function funcMatch(rs,arrow){const cp=rs.filter(r=>cplB(r.title)),ot=rs.filter(r=>!cplB(r.title));const c=funcCoupling(cp,arrow),a=funcSpec(ot,arrow),b=funcMatchOld(a.none,arrow);return {res:c.res.concat(a.res,b.res),none:c.none.concat(b.none)}}
 function funcMatchOld(rs,arrow){
   const idx=new Map();
   for(const p of arrow){if(!(p.price>0))continue;const bo=brandOf(p.title),m=DIM.exec(p.title);if(!bo||!m)continue;const k=nrm(bo.des);if(k.length<3)continue;const key=k+'|'+(+m[1])+'x'+(+m[2]);if(!idx.has(key))idx.set(key,[]);idx.get(key).push({p,b:bo.b})}
